@@ -1,0 +1,165 @@
+import sqlite3
+from unittest.mock import patch
+from urllib.error import HTTPError
+import app
+import sources
+import releases
+import plans
+
+def check():
+    with patch.object(sqlite3,"connect",return_value=sqlite3.connect(":memory:")):
+        app.init()
+        with patch.object(app,"fetch",return_value=[("Apple","2025-01-01","test","https://machinelearning.apple.com/test","","研究")]):
+            app.refresh("Apple")
+            app.refresh("Apple")
+        before=app.snapshot()
+        assert len(before["events"])==1
+        with patch.object(app,"fetch",side_effect=OSError("offline")):
+            app.refresh("Apple")
+        after=app.snapshot()
+        assert after["events"]==before["events"]
+        assert after["sources"]["Apple"]["error"]=="offline"
+        assert after["sources"]["Apple"]["success"]==before["sources"]["Apple"]["success"]
+        link=before["events"][0]["url"]
+        with patch.object(app,"build_opener") as opener:
+            assert app.check_link("https://openai.com.example.org/") is None
+            opener.assert_not_called()
+            for status in (403,429,500,404,410):
+                opener.return_value.open.side_effect=HTTPError(link,status,"",{},None)
+                assert app.check_link(link)==(status if status in (404,410) else None)
+            app.check_links()
+            assert app.snapshot()["broken"]=={link:410}
+            with patch.object(app,"check_link",return_value=200) as retry:
+                app.check_links()
+                retry.assert_not_called()
+                sqlite3.connect(app.DB).execute("UPDATE link_checks SET checked='2000-01-01'")
+                app.check_links()
+                assert not app.snapshot()["broken"]
+    xml="<rss><item><title>sample</title><pubDate>Thu, 01 Jan 2026 18:00:00 GMT</pubDate></item></rss>"
+    assert next(sources.parse("Apple",xml))[0]=="2026-01-01"
+    assert next(sources.parse("Google",xml))[0]=="2026-01-01T18:00:00+00:00"
+    assert not list(sources.parse("Google",xml.replace("pubDate","updated")))
+    try:
+        sources.validate("OpenAI","https://openai.com.example.org")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("来源校验失败")
+    def event(company,title,url,kind="动态"):
+        return dict(company=company,title=title,url=url,stamp="2026-02-01",kind=kind,excerpt="")
+    rows=[
+        event("Qwen","Qwen4","a","仓库创建"),
+        event("OpenAI","Case study with GPT","b"),
+        event("xAI","Introducing Grok 4.6","c"),
+        event("xAI","Grok 4.6 on Microsoft Foundry","d"),
+        event("Anthropic","Introducing Claude Fable 5.2 and Claude Mythos 5.2","e"),
+        event("Google","Gemini demo is coming soon","f"),
+        event("OpenAI","API bug fix","g"),
+        event("MiniMax","MiniMax H3 Image","h","模型发布")
+    ]
+    cards={r["title"]:r for r in releases.build(rows)}
+    assert len(cards)==5 and len(cards["Grok 4.6"]["links"])==2
+    assert cards["Claude Fable 5.2"]["state"]!=cards["Claude Mythos 5.2"]["state"]
+    assert cards["Gemini demo is coming soon"]["stage"]=="预告"
+    assert "开放权重" in cards["MiniMax H3 Image"]["channels"]
+    for company in releases.CATALOG.values():
+        for group in company.values():
+            for item in group:
+                assert len(item) in (6,7) and 0<len(item[5])<=50,item[0]
+                for summary in item[4:6]:
+                    first=summary.split("。")[0][:30]
+                    assert any(word in first for word in ("模型","助手","智能体","工具","平台","功能","插件","接口","应用","托管服务","搜索引擎","计算方案","服务更新","合作预告","采购方式更新")), (item[0],first)
+                for term in ("美元","计费","定价","费用","免费","价格","付费","套餐","API","Google AI Studio"):
+                    assert term not in item[4]+item[5],(item[0],term)
+    examples=[
+        event("Google","Introducing EmbeddingGemma for Biomedicine","a","模型发布"),
+        event("Google","A more helpful creative agent in Google Flow","b"),
+        event("Google","New updates to SynthID Detector","c"),
+        event("Google","A new era of intelligence with Gemini 3","d","发布"),
+        event("xAI","Grok 4.1 Fast and Agent Tools API","e","模型发布"),
+        event("OpenAI","Introducing GPT‑6.3 Astra","f","模型发布")
+    ]
+    entries={r["title"]:r for r in releases.build(examples)}
+    assert entries["EmbeddingGemma for Biomedicine"]["scope"]=="专业模型"
+    for name in ("Google Flow Agent","Verify AI API","SynthID Detector","Agent Tools API"):
+        assert entries[name]["scope"]=="其他动态"
+    assert entries["Google Antigravity"]["scope"]=="独立工具"
+    assert entries["Grok 4.1 Fast"]["scope"]=="模型"
+    astra=entries["GPT-6.3 Astra"]
+    assert "视觉设计" in astra["brief"] and "订阅用户" in astra["excerpt"]
+    assert all(astra[k].startswith("面向高难度工作的旗舰模型") for k in ("excerpt","brief"))
+    assert "gpt-6.3-astra" in astra["accessNote"] and "Plus" in astra["accessNote"]
+    assert "输入 8 美元、输出 40 美元" in astra["accessNote"]
+    same=[event("OpenAI",title,str(i),"模型发布") for i,title in enumerate(["Introducing GPT-5","Introducing GPT-5 for developers"])]
+    merged,=releases.build([*same,same[0]])
+    assert len(merged["links"])==2 and merged["title"]=="GPT-5"
+    assert len(releases.build([*same,event("OpenAI","Introducing GPT-5.1","new","模型发布")]))==2
+    mim=dict(event("MiniMax","MiniMax-Internal-Model","log","模型发布"),stamp="2026-12-11")
+    item,=releases.build([mim])
+    assert item["stage"]=="预览" and "申请已结束" in item["state"]
+    assert {l["url"] for l in item["links"]}=={"log","https://www.minimax.cn/news/mim"}
+    sample=dict(event("MiniMax","MiniMax M9.1","log","模型发布"),excerpt="MiniMax-M9.1 / M9.1-highspeed")
+    assert len(releases.build([sample]))==2
+    unknown=event("DeepSeek","未识别型号","test","模型发布")
+    assert releases.build([unknown])[0]["state"]=="开放范围待核实"
+    page='<h2 id="时间-2024-12-26">时间</h2><h3>deepseek-chat</h3><li>V3</li><h2 id="时间2024-12-10">时间</h2><h3>deepseek-chat</h3><p>V2</p>'
+    dates=list(sources.parse("DeepSeek",page))
+    assert [(d[0],d[3]) for d in dates]==[("2024-12-26","V3"),("2024-12-10","V2")]
+    log="## November 18, 2026 {#11-18-2026}\n* **Gemini Neon (`gemini-4-neon`) generally available (GA)**: Released\n* **Gemini Old deprecation**: Deprecated"
+    notes=list(releases.gemini_notes(log))
+    assert len(notes)==1 and notes[0][1]=="2026-11-18" and "Old" not in notes[0][2]
+    log+="\n* **Lyria 4 (\x60lyria-4\x60)**: Released song generation\n* **New model**: Released [Example](/docs/models/example) (\x60example-1\x60) for images."
+    company,day,title,url,excerpt,kind=next(releases.gemini_notes(log))
+    bundle=dict(event(company,title,url,kind),excerpt=excerpt)
+    assert {x["title"] for x in releases.build([bundle])}=={"Gemini Neon","Lyria 4","Example"}
+    assert sources.display_kind(event("OpenAI","Introducing GPT‑6.3 Astra","x","产品"))=="模型发布"
+    assert sources.display_kind(event("Google","Gemini Neon","x","发布"))=="模型发布"
+    for headline,expected in [("GPT-6 System Card","研究"),("New updates to SynthID Detector","产品更新"),
+                              ("Introducing a partner network","动态"),("Grok 4.6 on Microsoft Foundry","产品更新"),
+                              ("Gemini Pro retirement","更新日志"),("GPT-5 benchmark results","研究")]:
+        assert sources.display_kind(event("OpenAI",headline,"x"))==expected,headline
+    assert sources.display_kind(event("OpenAI","Research with GPT","x","产品"))=="动态"
+    assert sources.display_kind(event("OpenAI","Introducing ChatGPT Wallet","x","产品"))=="发布"
+    assert not plans.announcement(event("Google","Looking back at January 2, 2027","x"))
+    tentative=plans.announcement(event("Google","Demo will launch in Q1 2027","x"))
+    assert tentative["stamp"]=="" and tentative["window"]=="Q1 2027"
+    assert plans.announcement(event("Google","Demo 即将推出","x"))["stamp"]==""
+    initial=plans.announcement(event("Google","Demo will launch on January 2, 2027","x"))
+    delayed=plans.announcement(event("Google","Demo postponed to January 8, 2027","x"))
+    with patch.object(sqlite3,"connect",return_value=sqlite3.connect(":memory:")) as connect:
+        app.init()
+        db=connect()
+        plans.save(db,"Google",[initial],"2026-12-01")
+        plans.save(db,"Google",[delayed],"2026-12-02")
+        plans.save(db,"Google",[delayed],"2026-12-03")
+        current=plans.snapshot(db,"2026-12-04")[0]
+        assert current["status"]=="日期变更" and current["stamp"]=="2027-01-08"
+        assert len(current["history"])==1 and current["history"][0]["previous"]=="2027-01-02"
+        assert plans.snapshot(db,"2027-01-09")[0]["status"]=="等待确认"
+        for title,state in [("Demo is now available","已开放"),("Demo 已取消","已取消"),("Demo Pro is now available","等待确认")]:
+            followup=dict(event("Google",title,"new"),stamp="2027-01-10")
+            assert plans.snapshot(db,"2027-01-10",[followup])[0]["status"]==state
+        with patch.object(plans,"fetch",side_effect=OSError("offline")):
+            app.refresh("NVIDIA GTC")
+        assert len(app.snapshot()["plans"])==1
+        heading="<tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Replacement</th></tr>"
+        old="<tr><td>demo</td><td>2024-01-01</td><td>2025-02-01</td><td>new (routes to new)</td></tr>"
+        page="<table>"+heading+old.replace("demo","tentative")+"</table>\n### Deprecated models {#old}\n<table>"+heading+old+"</table>"
+        plans.save(db,"Gemini 退役",plans.parse("Gemini 退役",page),"2026-12-01")
+        imported=[p for p in plans.snapshot(db,"2026-12-01") if p["source"]=="Gemini 退役"]
+        assert len(imported)==1 and imported[0]["status"]=="已下线" and imported[0]["models"]==["demo"]
+        item=imported[0]["items"][0]
+        assert item["released"]=="2024-01-01" and item["replacement"]=="new" and item["redirect"]
+    table=("<table><tr><th>API model name</th><th>Current state</th><th>Notice</th><th>Date</th></tr>"
+           "<tr><td>claude-demo</td><td>Active</td><td>N/A</td><td>March 1, 2025</td></tr></table>")
+    assert not list(plans.parse("Claude API",table))
+    assert not next(plans.parse("Claude API",table.replace("Active","Deprecated")))["confirmed"]
+    assert next(plans.parse("Claude API",table.replace("Active","Retired")))["confirmed"]
+    old="<tr><td>2025-01-02</td><td>demo-1</td><td>demo-2</td><td>2024-11-02</td></tr>"
+    table="<table><tr><th>Shutdown date</th><th>Affected model or feature</th><th>Next</th><th>Notice</th></tr>"+old+old.replace("demo-1","/v1/test")+"</table>"
+    assert [p["title"] for p in plans.parse("OpenAI API",table) if p["confirmed"]]==["demo-1"]
+    assert list(plans.parse("NVIDIA CES","NVIDIA at CES 2027 January 5–9 | Las Vegas"))[0]["end"]=="2027-01-09"
+    print("PASS")
+
+if __name__=="__main__":
+    check()
