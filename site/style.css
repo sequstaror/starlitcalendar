@@ -303,3 +303,19 @@ body.immersed{overflow:hidden}
 }
 @media(max-width:410px){.top #status{font-size:0;width:14px;gap:0;padding:0}.top{gap:5px}.top .brand{gap:4px}.top #status .dot{margin:auto}}
 @media(max-width:350px){.top .square,#library{width:26px}.top{gap:3px}.views button,.views button:last-child{font-size:11px}}
+#language{font-size:13px;min-width:40px;padding:0 8px;font-weight:650;color:var(--mint);white-space:nowrap}
+.top .brand{white-space:nowrap}
+:lang(en).brand{font-size:20px;letter-spacing:-.5px}
+html:lang(en) .brand span{display:none}
+html:lang(en) .meta,html:lang(en) .sectionTitle,html:lang(en) .tools,html:lang(en) #refine,html:lang(en) .shelfBar{flex-wrap:wrap}
+html:lang(en) .tag{max-width:100%;white-space:normal}
+html:lang(en) .views button{padding-inline:10px;white-space:nowrap}
+html:lang(en) .caption,html:lang(en) .wallBar,html:lang(en) .actions{flex-wrap:wrap;height:auto}
+html:lang(en) #type{max-width:185px}
+@media(max-width:1300px){.brand span,#library span{display:none}#library{width:36px;padding:0}}
+@media(max-width:1120px){.top{gap:6px}.top .search{min-width:105px;flex:1}.tools{flex-wrap:wrap}html:lang(en) .views i{display:none}}
+@media(max-width:950px){.top{height:auto;flex-wrap:wrap;padding-block:12px}.top .search{order:6;flex:0 0 100%}}
+@media(max-width:760px){.top #status{font-size:0;gap:0;min-width:12px;padding:0}.top .square,.top #library{height:32px;width:30px}.top .brand{gap:6px}#language{height:32px;min-width:35px;padding:0 5px}html:lang(en) .brand{font-size:17px}html:lang(en) .views button{padding-inline:5px;font-size:12px}html:lang(en) #type{width:124px}}
+@media(max-width:480px){html:lang(en) .brand{font-size:16px}html:lang(en) .brand svg{width:23px}html:lang(en) .views{display:grid;grid-template-columns:repeat(5,1fr);height:auto}html:lang(en) .views button{font-size:12px;padding:0 2px;white-space:normal;line-height:1.15;height:34px}html:lang(en) #stages button{padding:0 5px;font-size:12px}html:lang(en) .tools{gap:6px}html:lang(en) h1{font-size:19px}html:lang(en) #type{order:5}html:lang(en) .row time{font-size:10px;white-space:normal}}
+@media(max-width:440px){html:lang(en) .top .brand{flex-basis:100%}html:lang(en) .top{justify-content:space-between}html:lang(en) .brand svg{width:28px;height:28px}html:lang(en) .brand{font-size:20px}html:lang(en) #language{min-width:44px}}
+@media(max-width:375px){.top .brand{flex-basis:100%}.top{justify-content:space-between}html:lang(en) .views button{font-size:11px}html:lang(en) #stages{flex-wrap:wrap}}

@@ -42,7 +42,7 @@ function highlight(value){
 function searchMatch(e){
   if(!terms.length)return true
   const dates=e.steps?e.steps.map(s=>s.date):[e.day]
-  const fields=[e.company,e.title,e.zh,e.auto,e.excerpt,e.brief,e.accessNote,e.day,e.kind,e.channels,e.state,e.scope,e.name,e.api,
+  const fields=[e.company,enTitle(e.title),tr(e.kind),tr(e.state),e.channels?.map(tr),e.title,e.zh,e.auto,e.excerpt,e.brief,e.accessNote,e.day,e.kind,e.channels,e.state,e.scope,e.name,e.api,
     ...(e.steps||[]).flatMap(s=>[s.label,s.text]),...(e.related||[]).flatMap(r=>[r.title,r.brief,r.excerpt,r.accessNote,r.state,r.kind,r.channels]),
     ...(e.searchTitles||[])]
   if(e.state||e.related){
@@ -76,7 +76,7 @@ function initFeatures(){
     const tick=()=>{
       const now=stamp(new Date().toISOString()),day=now.slice(0,10)
       $('#ambient time').textContent=now.slice(11)
-      $('#ambient span').textContent=day.slice(0,4)+' 年 '+label(day)+'　星期'+weekday(day)
+      $('#ambient span').textContent=english?weekday(day)+', '+label(day)+', '+day.slice(0,4):day.slice(0,4)+' 年 '+label(day)+'　星期'+weekday(day).slice(1)
     }
     tick()
     ambientTimer=setInterval(tick,1000)
@@ -138,7 +138,7 @@ function updateBadge(){
   const b=$('#updates b'),rows=pendingRows()
   b.hidden=!rows.length
   b.textContent=rows.length>99?'99+':rows.length
-  $('#updates').title=rows.length?rows.length+' 条未读 · '+rows.filter(following).length+' 条与关注有关':'新消息'
+  $('#updates').title=rows.length?english?rows.length+' unread · '+rows.filter(following).length+' followed':rows.length+L(" 条","")+'未读 · '+rows.filter(following).length+L(" 条","")+'与关注有关':tr(''+L("新消息","Notifications")+'')
 }
 function markRead(keys){
   if(!keys.some(k=>unread.has(k)))return
@@ -166,11 +166,11 @@ function showUpdates(only){
     if(!groups.has(e.company))groups.set(e.company,[])
     groups.get(e.company).push(e)
   }
-  panel('<div id="inbox"><h2>新消息</h2><div class="sub">'+(previousVisit?'上次访问 '+stamp(previousVisit)+' · '+zones[zone]:'已从本次访问开始记录新消息')+'<br>新增未读 '+(list.length-old)+' 条 · 此前未读 '+old+' 条</div>'+
-    '<div class="shelfBar"><button id="allUpdates" aria-pressed="'+!only+'">未读 '+all.length+'</button><button id="onlyWatch" aria-pressed="'+only+'">我的关注 '+watched.length+'</button><button id="markRead" '+(list.length?'':'disabled')+'>本页已读</button></div>'+
+  panel('<div id="inbox"><h2>'+L("新消息","Notifications")+'</h2><div class="sub">'+(previousVisit?L("上次访问 ","Last visit: ")+stamp(previousVisit)+' · '+tr(zones[zone]):L("已从本次访问开始记录新消息","Tracking new announcements from this visit"))+'<br>'+L("新增未读 ","New: ")+(list.length-old)+L(" 条 · 此前未读 "," · Earlier: ")+old+L(" 条","")+'</div>'+
+    '<div class="shelfBar"><button id="allUpdates" aria-pressed="'+!only+'">'+L("未读 ","Unread ")+all.length+'</button><button id="onlyWatch" aria-pressed="'+only+'">'+L("我的关注 ","Following ")+watched.length+'</button><button id="markRead" '+(list.length?'':'disabled')+'>'+L("本页已读","Mark page as read")+'</button></div>'+
     ([...groups].map(([company,items])=>'<h3 class="meta">'+logo(company)+company+' · '+items.length+'</h3>'+items.map(e=>
-      '<button class="card" data-id="'+e.id+'"><span class="meta"><span class="tag">'+(earlier(e)?'此前未读':unread.get(updateKey(e)))+'</span>'+(following(e)?'<span class="tag green">已关注</span>':'')+
-      '<time>'+esc(e.when||'日期待定')+'</time></span><strong>'+esc(title(e))+'</strong></button>').join('')).join('')||'<div class="empty">'+(only?'关注的内容暂无未读消息':'暂无未读消息')+'</div>')+'</div>')
+      '<button class="card" data-id="'+e.id+'"><span class="meta"><span class="tag">'+tr(earlier(e)?'此前未读':unread.get(updateKey(e)))+'</span>'+(following(e)?'<span class="tag green">'+L("已关注","Following")+'</span>':'')+
+      '<time>'+esc(e.when||tr('日期待定'))+'</time></span><strong>'+esc(title(e))+'</strong></button>').join('')).join('')||'<div class="empty">'+(only?L("关注的内容暂无未读消息","No unread updates from your follows"):L("暂无未读消息","All caught up"))+'</div>')+'</div>')
   $('#onlyWatch').onclick=()=>showUpdates(true)
   $('#allUpdates').onclick=()=>showUpdates(false)
   $('#markRead').onclick=()=>{
@@ -204,9 +204,9 @@ function buildLives(){
       m.release=r
       m.state=r.state
     }
-    add(m,r.when,label,(update?name+' · ':'')+r.excerpt+(r.accessNote||''),r.links[0].url)
+    add(m,r.when,label,(update?name+' · ':'')+sourceText(r.excerpt)+' '+(r.accessNote||''),r.links[0].url)
     if(!update&&['已开放','分批开放','限量开放','限量预览','公开预览'].includes(r.state)){
-      add(m,r.when,r.state,'收录渠道 · '+r.channels.join('、')+'。开放范围以当时公告为准。',r.links[0].url)
+      add(m,r.when,r.state,L("收录渠道 · ","Channels · ")+r.channels.map(tr).join(L('、',', '))+L("。开放范围以当时公告为准。",". Availability reflects the original announcement."),r.links[0].url)
     }
     for(const l of r.links.slice(1))add(m,stamp(l.stamp),'相关公告',l.title,l.url)
     // Gemini 的显示名与 API 型号可能不同，使用同一条日志中明确给出的 ID。
@@ -239,10 +239,10 @@ function buildLives(){
         m.scope=scope
         m.redirect=row.redirect
         m.replacement=row.replacement
-        if(row.released&&!m.steps.some(s=>s.date.startsWith(row.released)&&s.label==='发布公告'))add(m,row.released,'首次发布',scope+' 记录的发布日期。',p.url)
-        add(m,p.notice,'下线公告',scope+' 公布停用安排。',p.url)
-        for(const h of row.history||[])add(m,stamp(h.at),'发现日期变更','此前安排为 '+h.previous+'。此处显示网站核对时间。',p.url)
-        const summary=row.redirect?'原型号已停止提供，旧请求按官方规则转至替代型号。':p.confirmed?'官方已确认该型号在此 API 范围内下线。':p.status==='等待确认'?'原定日期已过，尚无下线确认。':p.tentative?'官方暂定或最早可能下线日，仍可能调整。':'官方计划日期，尚未确认下线。'
+        if(row.released&&!m.steps.some(s=>s.date.startsWith(row.released)&&s.label==='发布公告'))add(m,row.released,'首次发布',tr(scope)+L(' 记录的发布日期。',' release date.'),p.url)
+        add(m,p.notice,'下线公告',tr(scope)+L(' 公布停用安排。',' announced the retirement schedule.'),p.url)
+        for(const h of row.history||[])add(m,stamp(h.at),'发现日期变更',L("此前安排为 ","Previously scheduled for ")+h.previous+L("。此处显示网站核对时间。",". The timestamp shows when the site checked the source."),p.url)
+        const summary=row.redirect?L("原型号已停止提供，旧请求按官方规则转至替代型号。","The original model has been retired. Requests are redirected to the replacement."):p.confirmed?L("官方已确认该型号在此 API 范围内下线。","Retirement is confirmed for this API."):p.status==='等待确认'?L("原定日期已过，尚无下线确认。","The scheduled date has passed. Retirement is unconfirmed."):p.tentative?L("官方暂定或最早可能下线日，仍可能调整。","This is a tentative or earliest possible date and may change."):L("官方计划日期，尚未确认下线。","Scheduled date. Retirement has not been confirmed.")
         add(m,p.day,m.state,summary,p.url)
       }
     }
@@ -253,27 +253,27 @@ function buildLives(){
 function lifeLinks(e){
   const items=e.lives||[e.life,...(e.related||[]).map(r=>r.life)].filter(Boolean)
   if(!items.length)return
-  const links=items.map(m=>'<button data-life="'+m.id+'">'+esc(m.name)+' ↗</button>').join('')
-  $('#panel').insertAdjacentHTML('beforeend','<div class="lifeLinks"><h3>模型生命周期</h3>'+links+'</div>')
+  const links=items.map(m=>'<button data-life="'+m.id+'">'+esc(enTitle(m.name))+' ↗</button>').join('')
+  $('#panel').insertAdjacentHTML('beforeend','<div class="lifeLinks"><h3>'+L("模型生命周期","Model lifecycle")+'</h3>'+links+'</div>')
 }
 function renderLives(){
   const matches=lives.filter(m=>(!vendor||m.company===vendor)&&searchMatch(m))
   const filters=['全部','计划下线','已下线']
   const include=(m,f)=>f==='全部'||(f==='已下线'?m.plan?.confirmed:m.plan&&!m.plan.confirmed)
   const filtered=matches.filter(m=>include(m,lifeFilter))
-  $('#lifespan').innerHTML='<div class="shelfBar">'+filters.map(f=>'<button data-life-filter="'+f+'" aria-pressed="'+(f===lifeFilter)+'">'+f+' '+matches.filter(m=>include(m,f)).length+'</button>').join('')+'</div>'+
-    '<div class="sub">按最近记录的日期倒序 · 下线仅指所列 API 的具体型号，其他渠道可能不同。</div>'+
-    (filtered.map(m=>'<button class="modelRow" data-life="'+m.id+'"><span class="meta">'+logo(m.company)+m.company+'</span><strong>'+highlight(m.name)+'</strong><span class="tag '+(m.plan?.confirmed?'end':m.plan?'soon':'')+'">'+esc(m.state)+'</span><time>'+esc(m.plan?m.plan.day||'日期待定':m.date.slice(0,10))+'</time><span>›</span></button>').join('')||'<div class="empty">暂无匹配的型号</div>')
-  $('#summary').textContent=filtered.length+' 个型号'
+  $('#lifespan').innerHTML='<div class="shelfBar">'+filters.map(f=>'<button data-life-filter="'+f+'" aria-pressed="'+(f===lifeFilter)+'">'+tr(f)+' '+matches.filter(m=>include(m,f)).length+'</button>').join('')+'</div>'+
+    '<div class="sub">'+L("按最近记录的日期倒序 · 下线仅指所列 API 的具体型号，其他渠道可能不同。","Latest record first · Retirements apply only to the listed API. Other channels may differ.")+'</div>'+
+    (filtered.map(m=>'<button class="modelRow" data-life="'+m.id+'"><span class="meta">'+logo(m.company)+m.company+'</span><strong>'+highlight(enTitle(m.name))+'</strong><span class="tag '+(m.plan?.confirmed?'end':m.plan?'soon':'')+'">'+esc(tr(m.state))+'</span><time>'+esc(m.plan?m.plan.day||tr('日期待定'):m.date.slice(0,10))+'</time><span>›</span></button>').join('')||'<div class="empty">'+L("暂无匹配的型号","No matching models")+'</div>')
+  $('#summary').textContent=L(filtered.length+' 个型号',quantity(filtered.length,'model'))
 }
 function showLife(m){
-  const steps=m.steps.map(s=>'<li><time>'+esc(s.date)+'</time><b>'+esc(s.label)+'</b><a target="_blank" rel="noopener noreferrer" href="'+esc(s.url)+'">官方原文 ↗</a><p>'+esc(s.text)+'</p></li>').join('')
-  panel('<div class="meta">'+logo(m.company,20)+m.company+'<span class="tag '+(m.plan?.confirmed?'end':'')+'">'+esc(m.state)+'</span></div><h2>'+esc(m.name)+'</h2>'+
-    (m.api?'<div class="sub">'+esc(m.scope)+' · '+esc(m.api)+'</div>':'')+
+  const steps=m.steps.map(s=>'<li><time>'+esc(s.date)+'</time><b>'+esc(tr(s.label))+'</b><a target="_blank" rel="noopener noreferrer" href="'+esc(s.url)+'">'+L("官方原文 ↗","Source ↗")+'</a><p>'+esc(enTitle(s.text))+'</p></li>').join('')
+  panel('<div class="meta">'+logo(m.company,20)+m.company+'<span class="tag '+(m.plan?.confirmed?'end':'')+'">'+esc(tr(m.state))+'</span></div><h2>'+esc(enTitle(m.name))+'</h2>'+
+    (m.api?'<div class="sub">'+esc(tr(m.scope))+' · '+esc(m.api)+'</div>':'')+
     '<div class="personal">'+watchButton(m.company,m.name)+'</div>'+
     '<ol class="steps">'+steps+'</ol>'+
-    (m.plan&&!m.plan.day?'<p>官方尚未给出下线日期。<a target="_blank" rel="noopener noreferrer" href="'+esc(m.plan.url)+'">查看公告 ↗</a></p>':'')+
-    (m.replacement?'<p>公告所列替代方案　'+esc(m.replacement)+'</p>':'')+
-    '<div class="sub">只展示已收录的官方记录。未公布的日期和阶段留空，开放状态以对应渠道的公告为准。</div>'+
-    (m.release?'<button class="related" data-id="'+m.release.id+'">查看上新详情</button>':''))
+    (m.plan&&!m.plan.day?'<p>'+L("官方尚未给出下线日期。","No retirement date has been announced. ")+'<a target="_blank" rel="noopener noreferrer" href="'+esc(m.plan.url)+'">'+L("查看公告 ↗","View notice ↗")+'</a></p>':'')+
+    (m.replacement?'<p>'+L("公告所列替代方案　","Recommended replacement: ")+esc(sourceText(m.replacement))+'</p>':'')+
+    '<div class="sub">'+L("只展示已收录的官方记录。未公布的日期和阶段留空，开放状态以对应渠道的公告为准。","Only recorded official announcements are shown. Missing dates and stages are left blank. Check each channel for availability.")+'</div>'+
+    (m.release?'<button class="related" data-id="'+m.release.id+'">'+L("查看上新详情","Release details")+'</button>':''))
 }

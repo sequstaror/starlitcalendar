@@ -27,6 +27,8 @@ jobs:
         run: |
           node --check site/app.js
           node --check site/features.js
+          node --check site/i18n.js
+          node --check site/release-en.js
           python collector/test_calendar.py
           python collector/build.py --sync
       - name: 保存公开历史

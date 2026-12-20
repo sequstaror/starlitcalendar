@@ -20,24 +20,24 @@ const logo = (n,size=16) => '<img alt="" width="'+size+'" height="'+size+'" src=
 const palette = ['#73e1c3','#f4ad89','#d1d5e0','#83b8ff','#99ceff','#dadfec','#769fff','#ac94ff','#ff98b9','#b3dc72','#ff9e9a','#66cfff']
 const zones={'Asia/Shanghai':'北京时间','UTC':'UTC',[Intl.DateTimeFormat().resolvedOptions().timeZone]:'本地时间'}
 zones['Asia/Shanghai']='北京时间'
-let zone=Object.hasOwn(zones,localStorage.zone)?localStorage.zone:'Asia/Shanghai'
+let zone=Object.hasOwn(zones,localStorage.zone)?localStorage.zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
 function stamp(value){
   if(value.length===10)return value
   return new Date(value).toLocaleString('sv-SE',{timeZone:zone}).slice(0,16)
 }
 const today=()=>stamp(new Date().toISOString()).slice(0,10)
 const key=(y,m,d)=>new Date(Date.UTC(y,m-1,d)).toISOString().slice(0,10)
-const weekday=d=>'日一二三四五六'[new Date(d).getUTCDay()]
-const label=d=>Number(d.slice(5,7))+'月'+Number(d.slice(-2))+'日'
+const weekday=d=>L('周'+'日一二三四五六'[new Date(d).getUTCDay()],weekdayEN[new Date(d).getUTCDay()])
+const label=d=>L(Number(d.slice(5,7))+'月'+Number(d.slice(-2))+'日',monthName(+d.slice(5,7)-1)+' '+Number(d.slice(-2)))
 let plans=[],records=[],releases=[],stage='',data,events=[],names=[],vendor='',mode=location.hash==='#models'?'档案':location.hash==='#mine'?'我的':location.hash==='#new'?'AI 上新':location.hash==='#plans'?'预告':'月历',selected=today(),month=selected.slice(0,7)
 const query=()=>$('.search input').value.trim().toLowerCase()
-const title=e=>e.zh||e.auto||(e.related&&e.kind==='模型发布'?e.related.map(r=>r.title).join(' / '):e.title)
+const title=e=>english?enTitle(e.title):e.zh||e.auto||(e.related&&e.kind==='模型发布'?e.related.map(r=>r.title).join(' / '):e.title)
 function launches(){
   const specialist=$('#usage').value==='专业模型'
   return releases.filter(r=>r.scope!=='其他动态'&&(r.scope==='专业模型')===specialist)
 }
-const clock=e=>e.plan?e.status:e.when.slice(11)||'仅日期'
-const tag=e=>e.plan?planTag(e):e.state?badge(e):'<span class="tag '+(e.kind.includes('发布')?'green':'')+'">'+esc(e.kind)+'</span>'
+const clock=e=>e.plan?tr(e.status):e.when.slice(11)||tr('仅日期')
+const tag=e=>e.plan?planTag(e):e.state?badge(e):'<span class="tag '+(e.kind.includes('发布')?'green':'')+'">'+esc(tr(e.kind))+'</span>'
 const notice=s=>{$('#toast').textContent=s;$('#toast').hidden=false;setTimeout(()=>$('#toast').hidden=true,3500)}
 const fresh=()=>mode==='AI 上新'||$('#type').value==='AI 上新'
 const weights={
@@ -45,12 +45,12 @@ const weights={
   'Qwen4-35B-A3B':'https://huggingface.co/Qwen/Qwen4-35B-A3B',
   'Qwen-Image-2512':'https://huggingface.co/Qwen/Qwen-Image-2512'
 }
-const badge=e=>'<span class="tag '+(e.stage==='预告'?'soon':e.stage==='预览'?'beta':e.state==='已开放'?'green':'')+'">'+esc(e.state)+'</span>'
-const channels=e=>e.channels.map(s=>'<span class="channel">'+esc(s)+'</span>').join('')
+const badge=e=>'<span class="tag '+(e.stage==='预告'?'soon':e.stage==='预览'?'beta':e.state==='已开放'?'green':'')+'">'+esc(tr(e.state))+'</span>'
+const channels=e=>e.channels.map(s=>'<span class="channel">'+esc(tr(s))+'</span>').join('')
 const fold=s=>s.toLowerCase().replace(/[\s‑–-]/g,'')
 function menu(id,all,items){
   const el=$(id),old=el.value
-  el.innerHTML='<option value="">'+all+'</option>'+[...new Set(items)].map(x=>'<option>'+esc(x)+'</option>').join('')
+  el.innerHTML='<option value="">'+tr(all)+'</option>'+[...new Set(items)].map(x=>'<option value="'+esc(x)+'">'+esc(tr(x))+'</option>').join('')
   if(items.includes(old))el.value=old
 }
 function matches(e){
@@ -71,6 +71,8 @@ function matches(e){
 }
 let briefMode=localStorage.summaryMode==='brief'
 function releaseNote(r){
+  if(english&&r.plan)return planSummary(r)
+  if(english&&isChinese(r.excerpt)&&!r.brief)return sourceText(r.excerpt)
   if(r.brief)return briefMode?r.brief:r.excerpt||r.brief
   // 新采集的公告尚未人工拆分。卡面只保留不含渠道和计费说明的句子，原文留在详情。
   const sentences=(r.excerpt||'').split(/(?<=[。！？])|(?<=\.)\s+/)
@@ -79,33 +81,35 @@ function releaseNote(r){
   if(!r.state)return note
   // 未整理的上新仅使用已有分类，不推断旗舰、轻量等定位。
   const kind=r.scope==='模型'||r.scope==='专业模型' ? (r.kind.endsWith('模型')?r.kind:r.kind+'模型') : r.kind
+  if(english)return note||tr(r.kind)
   if(!note)return kind
   return note.slice(0,30).includes(kind)?note:kind+' · '+note
 }
 function linkWarning(e){
   const links=e.links||e.sameDay||[e.url]
   const broken=links.filter(l=>data.broken?.[(l.url||l).split('#')[0]])
-  return broken.length?'<span class="tag end">'+(broken.length<links.length?'部分链接失效':'原文链接失效')+'</span>':''
+  return broken.length?'<span class="tag end">'+(broken.length<links.length?L("部分链接失效","Some links unavailable"):L("原文链接失效","Source unavailable"))+'</span>':''
 }
 function preview(e){
-  if(e.related?.length>1)return e.related.map(r=>r.title+' · '+releaseNote(r)).join('\n\n')
+  if(e.related?.length>1)return e.related.map(r=>enTitle(r.title)+' · '+releaseNote(r)).join('\n\n')
   if(e.related)return releaseNote(e.related[0])
   if(e.state)return releaseNote(e)
-  if(title(e)!==e.title)return briefMode?'':e.title
+  if(!english&&title(e)!==e.title)return briefMode?'':e.title
   return releaseNote(e)||''
 }
 function releasePage(rows){
-  $('#launches').innerHTML='<div class="caption"><b>'+rows.length+' 项上新</b><span>按最早一条相关公告的日期倒序 · 开放状态以公告当时为准</span></div>'+
+  $('#launches').innerHTML='<div class="caption"><b>'+L(rows.length+' 项上新',quantity(rows.length,'release'))+'</b><span>'+L("按最早一条相关公告的日期倒序 · 开放状态以公告当时为准","Newest first by initial announcement · Availability at that time")+'</span></div>'+
     (rows.map(e=>'<button class="release" data-id="'+e.id+'"><span class="meta">'+logo(e.company,21)+e.company+mark(e)+'<time>'+e.when+'</time></span>'+
-      '<strong>'+highlight(e.title)+'</strong><span class="labels">'+badge(e)+linkWarning(e)+'<span class="tag">'+esc(e.kind)+'</span></span>'+
+      '<strong>'+highlight(title(e))+'</strong><span class="labels">'+badge(e)+linkWarning(e)+'<span class="tag">'+esc(tr(e.kind))+'</span></span>'+
       '<span class="blurb">'+highlight(preview(e))+'</span>'+
-      '<span class="via">'+(e.links.length>1?'合并 '+e.links.length+' 条官方消息':'查看官方消息')+'　↗</span></button>').join('')||
-      '<div class="empty">暂无匹配的上新记录</div>')
-  $('#summary').textContent='涉及 '+new Set(rows.flatMap(e=>e.links.map(l=>l.url))).size+' 条官方消息'
+      '<span class="via">'+(e.links.length>1?L('合并 '+e.links.length+' 条官方消息',e.links.length+' official sources'):L('查看官方消息','View announcement'))+'　↗</span></button>').join('')||
+      '<div class="empty">'+L("暂无匹配的上新记录","No matching releases")+'</div>')
+  const count=new Set(rows.flatMap(e=>e.links.map(l=>l.url))).size
+  $('#summary').textContent=L('涉及 '+count+' 条官方消息',quantity(count,'official source'))
 }
 const retired=e=>e.plan&&e.kind==='模型下线'&&e.confirmed
-const planTag=e=>'<span class="tag '+(e.kind==='模型下线'?'end':e.kind.startsWith('官方')?'beta':'soon')+'">'+esc(retired(e)?'已下线':e.kind)+'</span>'
-const planDates=e=>e.stamp?e.stamp+(e.end?' 至 '+e.end:''):e.window||'日期待定'
+const planTag=e=>'<span class="tag '+(e.kind==='模型下线'?'end':e.kind.startsWith('官方')?'beta':'soon')+'">'+esc(tr(retired(e)?'已下线':e.kind))+'</span>'
+const planDates=e=>e.stamp?e.stamp+(e.end?L(" 至 "," to ")+e.end:''):e.window||tr('日期待定')
 const planActive=e=>e.stamp&&(e.end||e.stamp)>=today()&&!e.confirmed&&!e.cancelled
 function calendarData(){
   if(fresh())return launches()
@@ -117,8 +121,8 @@ function agenda(){
   const archive=rows.filter(e=>e.result||e.stamp&&!planActive(e))
   const previews=new Set(releases.filter(e=>e.stage!=='发布').flatMap(e=>e.links.map(l=>l.url)))
   const old=events.filter(e=>matches(e)&&(previews.has(e.url)||e.kind==='预告 / 预览'))
-  const group=(caption,items)=>items.length?'<div class="listhead">'+caption+' · '+items.length+'</div>'+items.map(e=>
-    '<button class="card" data-id="'+e.id+'"><span class="meta">'+logo(e.company)+e.company+tag(e)+'</span><strong>'+highlight(title(e))+'</strong><span class="sub">'+esc(e.plan?(e.window||e.status):'公告日 '+e.day)+'</span></button>').join(''):''
+  const group=(caption,items)=>items.length?'<div class="listhead">'+tr(caption)+' · '+items.length+'</div>'+items.map(e=>
+    '<button class="card" data-id="'+e.id+'"><span class="meta">'+logo(e.company)+e.company+tag(e)+'</span><strong>'+highlight(title(e))+'</strong><span class="sub">'+esc(e.plan?tr(e.window||e.status):L('公告日 ','Announced ')+e.day)+'</span></button>').join(''):''
   const months=new Map()
   for(const e of upcoming){
     const m=e.stamp.slice(0,7)
@@ -126,23 +130,23 @@ function agenda(){
     months.get(m).push(e)
   }
   $('#left').className='list schedule'
-  $('#left').innerHTML=Array.from(months,([m,items])=>'<div class="listhead">'+m.replace('-',' 年 ')+' 月　·　'+items.length+' 项</div>'+items.map(e=>
-    '<button class="row appointment" data-id="'+e.id+'"><span class="when"><b>'+e.day.slice(-2)+'</b>'+(e.end?' – '+e.end.slice(8):' 周'+weekday(e.day))+'</span>'+
-    '<span class="meta">'+logo(e.company)+e.company+'</span><span>'+planTag(e)+' '+highlight(e.title.replace(' · '+e.kind,''))+(e.status==='计划中'?'':' · '+esc(e.status))+'</span></button>').join('')).join('')||
-    '<div class="empty">暂无匹配的已排期事件</div>'
-  $('#dayTitle').innerHTML='<h2>预告与进展</h2><div class="sub">时间范围和待定消息不填入具体日期</div>'
-  $('#feed').innerHTML=group('时间范围',rows.filter(e=>!e.result&&!e.stamp&&e.window))+group('日期待定',rows.filter(e=>!e.result&&!e.stamp&&!e.window))+group('已到期与变更',archive)+group('预告与预览原文',old)||'<div class="empty">暂无其他预告</div>'
-  $('#summary').textContent='已排期 '+upcoming.length+' 项　·　未定日 '+rows.filter(e=>!e.result&&!e.stamp).length+' 项'
+  $('#left').innerHTML=Array.from(months,([m,items])=>'<div class="listhead">'+monthText(+m.slice(0,4),+m.slice(5))+' · '+items.length+'</div>'+items.map(e=>
+    '<button class="row appointment" data-id="'+e.id+'"><span class="when"><b>'+e.day.slice(-2)+'</b>'+(e.end?' – '+e.end.slice(8):' '+weekday(e.day))+'</span>'+
+    '<span class="meta">'+logo(e.company)+e.company+'</span><span>'+planTag(e)+' '+highlight(enTitle(e.title.replace(' · '+e.kind,'')))+(e.status==='计划中'?'':' · '+esc(tr(e.status)))+'</span></button>').join('')).join('')||
+    '<div class="empty">'+L("暂无匹配的已排期事件","No matching scheduled events")+'</div>'
+  $('#dayTitle').innerHTML='<h2>'+L("预告与进展","Announcements & updates")+'</h2><div class="sub">'+L("时间范围和待定消息不填入具体日期","Only confirmed dates appear on the calendar.")+'</div>'
+  $('#feed').innerHTML=group('时间范围',rows.filter(e=>!e.result&&!e.stamp&&e.window))+group('日期待定',rows.filter(e=>!e.result&&!e.stamp&&!e.window))+group(L("已到期与变更","Past events & changes"),archive)+group(L("预告与预览原文","Announcements & previews"),old)||'<div class="empty">'+L("暂无其他预告","No other announcements")+'</div>'
+  $('#summary').textContent=english?upcoming.length+' scheduled · '+rows.filter(e=>!e.result&&!e.stamp).length+' undated':'已排期 '+upcoming.length+' 项　·　未定日 '+rows.filter(e=>!e.result&&!e.stamp).length+' 项'
 }
 function planDetail(e){
-  const notice=e.notice?'公告日　'+stamp(e.notice):'公告日未提供'
-  const past=(e.history||[]).map(h=>'<div class="sub">'+stamp(h.at)+' 核对 · '+esc(h.model||'')+' 原定 '+esc(h.previous)+(h.end?' 至 '+h.end:'')+'</div>').join('')
-  panel('<div class="meta">'+logo(e.company,22)+e.company+planTag(e)+'</div><h2>'+esc(e.title)+'</h2>'+
-    '<div class="labels"><span class="tag soon">'+esc(e.status)+'</span>'+esc(planDates(e))+'</div>'+
-    '<p>'+esc(e.excerpt)+'</p><div class="sub">'+notice+'<br>最近核对　'+stamp(e.verified)+' · '+zones[zone]+'</div>'+past+
-    '<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">查看官方日程 ↗</a>'+
-    (e.result?' <a target="_blank" rel="noopener noreferrer" href="'+esc(e.result)+'">后续公告 · '+stamp(e.resultDate)+' ↗</a>':'')+
-    (e.day&&!e.cancelled?' <button id="locate">在月历中查看</button>':''))
+  const notice=e.notice?L("公告日　","Announced ")+stamp(e.notice):L("公告日未提供","Announcement date unavailable")
+  const past=(e.history||[]).map(h=>'<div class="sub">'+stamp(h.at)+L(" 核对 · "," checked · ")+esc(h.model||'')+L(" 原定 "," originally ")+esc(tr(h.previous))+(h.end?L(" 至 "," to ")+h.end:'')+'</div>').join('')
+  panel('<div class="meta">'+logo(e.company,22)+e.company+planTag(e)+'</div><h2>'+esc(title(e))+'</h2>'+
+    '<div class="labels"><span class="tag soon">'+esc(tr(e.status))+'</span>'+esc(planDates(e))+'</div>'+
+    '<p>'+esc(planSummary(e))+'</p><div class="sub">'+notice+'<br>'+L("最近核对　","Last checked ")+stamp(e.verified)+' · '+tr(zones[zone])+'</div>'+past+
+    '<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">'+L("查看官方日程 ↗","Official schedule ↗")+'</a>'+
+    (e.result?' <a target="_blank" rel="noopener noreferrer" href="'+esc(e.result)+'">'+L("后续公告 · ","Follow-up · ")+stamp(e.resultDate)+' ↗</a>':'')+
+    (e.day&&!e.cancelled?' <button id="locate">'+L("在月历中查看","View in calendar")+'</button>':''))
   if($('#locate'))$('#locate').onclick=()=>{$('dialog').close();mode='月历';$('.search input').value='';$('#type').value=planActive(e)?'未来日程':retired(e)?'已下线':'';navigate(e.day)}
 }
 function index(){
@@ -150,6 +154,7 @@ function index(){
   releases=data.releases.map(e=>({...e,when:stamp(e.stamp)})).sort((a,b)=>b.when.localeCompare(a.when))
   const byUrl=new Map(events.map(e=>[e.url,e]))
   for(const release of releases){
+    if(english)englishRelease(release)
     for(const link of release.links){
       const event=byUrl.get(link.url)
       if(event)(event.related??=[]).push(release)
@@ -193,38 +198,38 @@ function render(reset=false){
   if(hash!==location.hash)history.replaceState(null,'',location.pathname+hash)
   $('#lifespan').hidden=!archive
   $('#switchPlans').hidden=!(schedule||future)
-  $('#switchPlans span').textContent=schedule?'切换月历':'日程列表'
+  $('#switchPlans span').textContent=tr(schedule?'切换月历':'日程列表')
   $('#shelf').hidden=!mine
   $('#vendors').hidden=mine&&shelfTab==='管理'
   $('#type').hidden=archive||mine||page||schedule
   $('#jump').hidden=!timeline
-  $('#switchView span').textContent=page?'切换月历':'上新卡片'
+  $('#switchView span').textContent=page?tr('切换月历'):L('上新卡片','Release cards')
   $('#refine').hidden=!fresh()
   $('#launches').hidden=!page
   $('.layout').hidden=page||mine||archive
-  $('#stages').innerHTML=['','可用','发布','预览','预告'].filter(v=>v!=='预告'||releases.some(r=>r.scope!=='其他动态'&&r.stage===v)).map(v=>'<button data-stage="'+v+'" aria-pressed="'+(stage===v)+'">'+(v||'全部')+'</button>').join('')
+  $('#stages').innerHTML=['','可用','发布','预览','预告'].filter(v=>v!=='预告'||releases.some(r=>r.scope!=='其他动态'&&r.stage===v)).map(v=>'<button data-stage="'+v+'" aria-pressed="'+(stage===v)+'">' +tr(v||'全部')+'</button>').join('')
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',mode===b.dataset.mode))
   document.querySelectorAll('[data-v]').forEach(b=>{b.classList.toggle('active',vendor===b.dataset.v);b.setAttribute('aria-pressed',vendor===b.dataset.v)})
-  $('#zone').textContent=zones[zone]+'　·　仅日期的公告保留原始日期'
+  $('#zone').textContent=tr(zones[zone])+L("　·　仅日期的公告保留原始日期"," · Date-only entries keep the original date")
   $('.arrows').hidden=list||page||schedule||mine
   if(archive){
     $('.arrows').hidden=true
-    $('h1').textContent='模型生命周期'
+    $('h1').textContent=L("模型生命周期","Model lifecycle")
     renderLives()
     return
   }
   if(mine){
-    $('h1').textContent='关注与收藏'
+    $('h1').textContent=tr('关注与收藏')
     showShelf()
     return
   }
   if(schedule){
-    $('h1').textContent='未来日程'
+    $('h1').textContent=tr('未来日程')
     agenda()
     return
   }
   if(page){
-    $('h1').textContent='AI 上新'
+    $('h1').textContent=tr('AI 上新')
     releasePage(launches().filter(matches))
     return
   }
@@ -251,7 +256,7 @@ function render(reset=false){
     }
   }
   const [y,m]=month.split('-').map(Number)
-  $('h1').textContent=list?(q?'搜索结果':'全部时间线'):y+' 年 '+m+' 月'
+  $('h1').textContent=list?(q?L("搜索结果","Search results"):L("全部时间线","Timeline")):monthText(y,m)
   if(timeline){
     menu('#jump','跳至月份',dates.map(d=>d.slice(0,7)))
     if(reset)$('#jump').value=''
@@ -259,8 +264,8 @@ function render(reset=false){
   const left=$('#left')
   left.className=list?'list':''
   if(list){
-    left.innerHTML=(shown.map(d=>'<div class="listhead" data-month="'+d.slice(0,7)+'">'+d+'　周'+weekday(d)+'</div>'+days.get(d).map(e=>
-      '<button class="row" data-id="'+e.id+'"><time>'+clock(e)+'</time><span class="meta">'+logo(e.company)+e.company+mark(e)+'</span><span>'+(e.state?badge(e)+' ':'')+highlight(title(e))+'</span></button>').join('')).join('')||'<div class="empty">暂无匹配的官方记录</div>')
+    left.innerHTML=(shown.map(d=>'<div class="listhead" data-month="'+d.slice(0,7)+'">'+d+'　'+weekday(d)+'</div>'+days.get(d).map(e=>
+      '<button class="row" data-id="'+e.id+'"><time>'+clock(e)+'</time><span class="meta">'+logo(e.company)+e.company+mark(e)+'</span><span>'+(e.state?badge(e)+' ':'')+highlight(title(e))+'</span></button>').join('')).join('')||'<div class="empty">'+L("暂无匹配的官方记录","No matching announcements")+'</div>')
   }else{
     const offset=(new Date(month+'-01').getUTCDay()+6)%7
     const weeks=Math.max(5,Math.ceil((offset+new Date(Date.UTC(y,m,0)).getUTCDate())/7))
@@ -271,25 +276,25 @@ function render(reset=false){
       for(const e of all)counts[e.company]=(counts[e.company]||0)+1
       const companies=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])
       const chips=companies.slice(0,3).map(n=>'<span class="chip '+(all.some(e=>e.company===n&&e.plan&&!e.confirmed)?'planned':'')+'" style="--c:'+palette[names.indexOf(n)]+'">'+logo(n,14)+'<span>'+n+'</span><em>'+(counts[n]>1?counts[n]:'')+'</em></span>').join('')
-      const desc=d+' · '+all.length+' 条 '+companies.join(' ')
-      cells+='<button data-day="'+d+'" aria-label="'+desc+'" aria-pressed="'+(d===selected)+'" title="'+desc+'" class="cell '+(d===selected?'selected ':'')+(d===today()?'current ':'')+(d.startsWith(month)?'':'other')+'"><span class="inner"><span class="date"><b>'+Number(d.slice(-2))+'</b><small>'+(all.length?all.length+' 条':'')+'</small></span><span class="chips">'+chips+'</span></span></button>'
+      const desc=d+' · '+L(all.length+' 条 ',quantity(all.length,'event')+' ')+companies.join(' ')
+      cells+='<button data-day="'+d+'" aria-label="'+desc+'" aria-pressed="'+(d===selected)+'" title="'+desc+'" class="cell '+(d===selected?'selected ':'')+(d===today()?'current ':'')+(d.startsWith(month)?'':'other')+'"><span class="inner"><span class="date"><b>'+Number(d.slice(-2))+'</b><small>'+(all.length?L(all.length+' 条',String(all.length)):'')+'</small></span><span class="chips">'+chips+'</span></span></button>'
     }
-    left.innerHTML='<div class="week">'+[...'一二三四五六日'].map(x=>'<span>周'+x+'</span>').join('')+'</div><div class="grid" style="grid-template-rows:repeat('+weeks+',1fr)">'+cells+'</div>'
+    left.innerHTML='<div class="week">'+[...'一二三四五六日'].map((x,i)=>'<span>'+L('周'+x,weekdayEN[(i+1)%7])+'</span>').join('')+'</div><div class="grid" style="grid-template-rows:repeat('+weeks+',1fr)">'+cells+'</div>'
   }
   const chosen=days.get(selected)||[]
-  $('#dayTitle').innerHTML='<div class="sectionTitle"><h2>'+label(selected)+' · 周'+weekday(selected)+'</h2><span>'+chosen.length+' 条动态</span></div><div class="sub">'+selected.slice(0,4)+' 年　/　'+zones[zone]+' · 按时间倒序</div>'
+  $('#dayTitle').innerHTML='<div class="sectionTitle"><h2>'+label(selected)+' · '+weekday(selected)+'</h2><span>'+L(chosen.length+' 条动态',quantity(chosen.length,'event'))+'</span></div><div class="sub">'+selected.slice(0,4)+L(' 年　/　',' / ')+tr(zones[zone])+L(" · 按时间倒序"," · Newest first")+'</div>'
   function cards(arr){
     return arr.map(e=>'<button class="card" data-id="'+e.id+'"><span class="meta">'+logo(e.company,19)+e.company+mark(e)+tag(e)+linkWarning(e)+'<time>'+clock(e)+'</time></span><strong>'+highlight(title(e))+'</strong><span class="original'+(e.related||e.state?' rich':'')+'">'+highlight(preview(e))+'</span></button>').join('')
   }
-  let feed=cards(chosen)||'<div class="empty">当天暂无匹配的消息</div>'
+  let feed=cards(chosen)||'<div class="empty">'+L("当天暂无匹配的消息","No matching updates for this day")+'</div>'
   if(!list&&chosen.length<3){
     const prev=selected<=today()&&dates.find(d=>d<selected)
-    if(prev)feed+='<div class="listhead">此前动态　'+prev+'</div>'+cards(days.get(prev))
+    if(prev)feed+='<div class="listhead">'+L("此前动态　","Earlier updates · ")+prev+'</div>'+cards(days.get(prev))
   }
   $('#feed').innerHTML=feed
   const count=new Set(shown.flatMap(d=>days.get(d))).size
   const summary=fresh()?' 项上新　·　当前范围共 '+filtered.length+' 项':' 条记录'+(list?'':'　·　虚线表示计划日程')
-  $('#summary').textContent=(list?'匹配':'本月')+' '+count+summary
+  $('#summary').textContent=english?(list?'Matches: ':'This month: ')+count+(fresh()?' of '+filtered.length+' releases':list?'':' · Dashed borders indicate scheduled events'):(list?'匹配':'本月')+' '+count+summary
 }
 function change(reset=false){
   render(reset)
@@ -302,7 +307,7 @@ function panel(html){
   $('#panel').innerHTML=html
   for(const a of $('#panel').querySelectorAll('a[href]')){
     const status=data?.broken?.[a.href.split('#')[0]]
-    if(status)a.append(' · 链接失效（'+status+'）')
+    if(status)a.append(L(' · 链接失效（',' · Broken link (')+status+L('）',')'))
   }
   $('dialog').showModal()
   $('dialog').scrollTop=0
@@ -315,18 +320,18 @@ function detail(e){
     const primary=[e.url,...links.map(l=>l.url)].find(url=>url&&!data.broken?.[url.split('#')[0]])||links[0].url
     const source=e.url?e:events.find(event=>event.url===primary)||events.find(event=>links.some(l=>l.url===event.url))
     const content=items.map(r=>
-      (items.length>1?'<h3>'+esc(r.title)+'</h3>':'')+
-      '<div class="labels">'+(e.state?'':badge(r))+'<span class="tag">'+esc(r.kind)+'</span></div>'+
-      '<p>'+esc(r.excerpt||'官方未提供摘要，详情见原文。')+'</p>'+
-      (r.channels.length||r.accessNote?'<div class="accessInfo"><div class="labels"><b>使用入口与费用</b>'+channels(r)+'</div>'+
+      (items.length>1?'<h3>'+esc(enTitle(r.title))+'</h3>':'')+
+      '<div class="labels">'+(e.state?'':badge(r))+'<span class="tag">'+esc(tr(r.kind))+'</span></div>'+
+      '<p>'+esc(sourceText(r.excerpt)||L("官方未提供摘要，详情见原文。","See the original announcement for details."))+'</p>'+
+      (r.channels.length||r.accessNote?'<div class="accessInfo"><div class="labels"><b>'+L("使用入口与费用","Access & pricing")+'</b>'+channels(r)+'</div>'+
         (r.accessNote?'<p>'+esc(r.accessNote)+'</p>':'')+'</div>':'')+
-      (Object.hasOwn(weights,r.title)?'<a href="'+weights[r.title]+'" target="_blank" rel="noopener noreferrer">查看模型权重 ↗</a>':'')).join('')
-    const name=items.length===1?items[0].title:title(e)
+      (Object.hasOwn(weights,r.title)?'<a href="'+weights[r.title]+'" target="_blank" rel="noopener noreferrer">'+L("查看模型权重 ↗","Model weights ↗")+'</a>':'')).join('')
+    const name=items.length===1?enTitle(items[0].title):title(e)
     panel('<div class="meta">'+logo(e.company,22)+e.company+tag(e)+'</div><h2>'+esc(name)+'</h2>'+content+
-      '<div class="sub">'+(items.every(r=>r.stage==='预告')?'官方预告仅记录公告日，尚不能据此判断已开放。':'开放范围与价格以发布时为准，可能随地区、套餐和时间变化。')+'</div>'+
-      (source?.excerpt?'<details><summary>公告摘录 · 最近核对 '+stamp(source.verified)+'</summary><p id="excerpt">'+esc(source.excerpt)+'</p></details>':'')+
-      '<h3>官方来源 · '+links.length+'</h3>'+links.map(l=>'<a class="source" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer"><div><small>'+stamp(l.stamp)+(l.stamp.length===10?' · 仅日期':' · '+zones[zone])+'</small>'+esc(l.title)+'</div>↗</a>').join('')+
-      '<div class="actions"><a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(primary)+'">查看官方原文 ↗</a><button id="locate">在月历中查看</button></div>')
+      '<div class="sub">'+(items.every(r=>r.stage==='预告')?L("官方预告仅记录公告日，尚不能据此判断已开放。","This is an announcement. Availability has not been confirmed."):L("开放范围与价格以发布时为准，可能随地区、套餐和时间变化。","Access and prices reflect the announcement and may vary by region, plan and date."))+'</div>'+
+      (source?.excerpt?'<details><summary>'+L("公告摘录 · 最近核对 ","Source excerpt · Last checked ")+stamp(source.verified)+'</summary><p id="excerpt">'+esc(sourceText(source.excerpt))+'</p></details>':'')+
+      '<h3>'+L("官方来源 · ","Official sources · ")+links.length+'</h3>'+links.map(l=>'<a class="source" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer"><div><small>'+stamp(l.stamp)+(l.stamp.length===10?L(" · 仅日期"," · Date only"):' · '+tr(zones[zone]))+'</small>'+esc(enTitle(l.title))+'</div>↗</a>').join('')+
+      '<div class="actions"><a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(primary)+'">'+L("查看官方原文 ↗","View original ↗")+'</a><button id="locate">'+L("在月历中查看","View in calendar")+'</button></div>')
     $('#locate').onclick=()=>{
       $('dialog').close();mode='月历';resetFilters()
       $('#type').value=e.state&&e.scope!=='其他动态'?'AI 上新':''
@@ -337,11 +342,11 @@ function detail(e){
     return
   }
   panel('<div class="meta">'+logo(e.company,22)+e.company+tag(e)+'</div><h2>'+highlight(title(e))+'</h2>'+
-   (e.zh||e.auto?'<p>'+esc(e.title)+'</p>':'')+
-   '<div class="sub">'+(e.kind==='仓库创建'?'仓库创建':'官方记录')+'　'+e.when+(e.when.length===10?' · 仅日期，未采用时刻':' · '+zones[zone])+'</div>'+
-   (e.excerpt?'<p id="excerpt">'+esc(e.excerpt)+'</p>':'')+
-   '<div class="sub">'+esc(e.url.includes('aistudio.google.com/docs/changelog')?'Gemini API 日志':new URL(e.url).hostname)+' · 最近核对 '+stamp(e.verified)+'</div>'+
-   '<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">查看官方原文 ↗</a>')
+   (!english&&(e.zh||e.auto)?'<p>'+esc(e.title)+'</p>':'')+
+   '<div class="sub">'+(e.kind===L("仓库创建","Repository created")?L("仓库创建","Repository created"):L("官方记录","Official announcement"))+'　'+e.when+(e.when.length===10?L(" · 仅日期，未采用时刻"," · No publication time provided"):' · '+tr(zones[zone]))+'</div>'+
+   (e.excerpt?'<p id="excerpt">'+esc(sourceText(e.excerpt))+'</p>':'')+
+   '<div class="sub">'+esc(e.url.includes('aistudio.google.com/docs/changelog')?L("Gemini API 日志","Gemini API changelog"):new URL(e.url).hostname)+L(" · 最近核对 "," · Last checked ")+stamp(e.verified)+'</div>'+
+   '<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">'+L("查看官方原文 ↗","View original ↗")+'</a>')
   if(e.excerpt)translateExcerpt(e.excerpt)
 }
 const brandNames={
@@ -357,22 +362,22 @@ async function translateZh(text){
   return translated
 }
 function translateExcerpt(text){
-  if(translator&&!/[\u4e00-\u9fa5]/.test(text)){
+  if(!english&&translator&&!/[\u4e00-\u9fa5]/.test(text)){
     const el=$('#excerpt')
     translateZh(text).then(t=>{const p=document.createElement('p');p.textContent='机译 · '+t;el.before(p)}).catch(()=>{})
   }
 }
 function settings(){
   if(!data)return
-  panel('<h3>来源与设置</h3><label>显示时区　<select id="tz">'+Object.entries(zones).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label> <button id="translate">'+(translator?'已开启本地翻译':'开启本地翻译')+'</button><p class="sub">星历为独立整理的非官方网站，信息以厂商原文为准。每 30 分钟计划采集一次，发布可能延迟。刷新只检查网站已有更新。关注、收藏和上传的壁纸仅存于当前浏览器。各来源提供的历史范围不同，失败时保留上次结果。浏览器本地翻译可能需要下载语言包。</p>'+
-  '<label>中文摘要　<select id="summaryMode"><option value="detail">详细</option><option value="brief">简洁</option></select></label>'+
-  '<p class="sub">详细模式介绍用途、改进和适用人群，简洁模式只看要点。点开卡片可查看使用入口与费用。</p>'+
-  (data.gemini?.error?'<p>Gemini API 日志同步异常 · '+esc(data.gemini.error)+'</p>':'')+
+  panel('<h3>'+L("来源与设置","Sources & settings")+'</h3><label>'+L("显示时区　","Time zone ")+'<select id="tz">'+Object.entries(zones).map(([k,v])=>'<option value="'+k+'">'+tr(v)+'</option>').join('')+'</select></label> <button id="translate" '+(english?'hidden':'')+'>'+(translator?'已开启本地翻译':'开启本地翻译')+'</button><p class="sub">'+L("星历为独立整理的非官方网站，信息以厂商原文为准。每 30 分钟计划采集一次，发布可能延迟。刷新只检查网站已有更新。关注、收藏和上传的壁纸仅存于当前浏览器。各来源提供的历史范围不同，失败时保留上次结果。浏览器本地翻译可能需要下载语言包。","Starlit Calendar is independent. Check official sources for details. Updates are scheduled every 30 minutes and may be delayed. Refresh checks the published data. Follows, bookmarks and custom wallpapers stay in this browser. Coverage varies by source. Previous data is kept if a sync fails.")+'</p>'+
+  '<label>'+L("中文摘要　","Summary ")+'<select id="summaryMode"><option value="detail">'+L("详细","Detailed")+'</option><option value="brief">'+L("简洁","Brief")+'</option></select></label>'+
+  '<p class="sub">'+L("详细模式介绍用途、改进和适用人群，简洁模式只看要点。点开卡片可查看使用入口与费用。","Detailed summaries describe the release and who it is for. Brief summaries show the key point. Open a release for access and pricing.")+'</p>'+
+  (data.gemini?.error?'<p>'+L("Gemini API 日志同步异常 · ","Gemini API sync failed · ")+esc(english?tr('本次采集失败，保留历史记录'):data.gemini.error)+'</p>':'')+
   names.map(n=>{
     const s=data.sources[n]
-    return '<div class="source">'+logo(n,21)+'<div><a target="_blank" rel="noopener noreferrer" href="'+esc(s.link)+'">'+n+' ↗</a><small>'+s.label+' · '+(s.success?stamp(s.success):'尚未同步')+'</small>'+(s.error?'<small class="error">'+esc(s.error)+'</small>':'')+'</div>'+events.filter(e=>e.company===n).length+' 条</div>'
-  }).join('')+'<h3>官方日程来源</h3>'+Object.entries(data.calendars||{}).map(([n,s])=>
-    '<div class="source"><div><a href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">'+esc(n)+' ↗</a><small>'+(s.success?stamp(s.success):'尚未同步')+'</small>'+(s.error?'<small class="error">'+esc(s.error)+'</small>':'')+'</div></div>').join(''))
+    return '<div class="source">'+logo(n,21)+'<div><a target="_blank" rel="noopener noreferrer" href="'+esc(s.link)+'">'+n+' ↗</a><small>'+tr(s.label)+' · '+(s.success?stamp(s.success):L("尚未同步","Not synced yet"))+'</small>'+(s.error?'<small class="error">'+esc(english?tr('本次采集失败，保留历史记录'):s.error)+'</small>':'')+'</div>'+events.filter(e=>e.company===n).length+L(' 条','')+'</div>'
+  }).join('')+'<h3>'+L("官方日程来源","Official schedules")+'</h3>'+Object.entries(data.calendars||{}).map(([n,s])=>
+    '<div class="source"><div><a href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">'+esc(tr(n))+' ↗</a><small>'+(s.success?stamp(s.success):L("尚未同步","Not synced yet"))+'</small>'+(s.error?'<small class="error">'+esc(english?tr('本次采集失败，保留历史记录'):s.error)+'</small>':'')+'</div></div>').join(''))
   $('#tz').value=zone
   $('#summaryMode').value=briefMode?'brief':'detail'
   $('#summaryMode').onchange=e=>{
@@ -393,7 +398,7 @@ async function enableTranslation(manual){
       opts.targetLanguage='zh'
       state=await Translator.availability(opts)
     }
-    if(!manual&&state!=='available')return
+    if(english||!manual&&state!=='available')return
     if(btn)btn.textContent='正在准备…'
     translator??=await Translator.create(opts)
     if(btn)btn.textContent='已开启本地翻译'
@@ -414,6 +419,7 @@ async function enableTranslation(manual){
       if(events!==batch)break
       if(e.related||e.zh||e.auto||['Qwen','MiniMax','DeepSeek'].includes(e.company))continue
       e.auto=await translateZh(e.title)
+      if(events!==batch||english)return
       e.raw.auto=e.auto
       for(const b of document.querySelectorAll('[data-id="'+e.id+'"]')){
         if(b.matches('.row'))b.lastElementChild.innerHTML=highlight(e.auto)
@@ -492,14 +498,14 @@ function gotoMonth(target){
 }
 $('#chooseMonth').onclick=()=>{
   let year=Number(month.slice(0,4))
-  panel('<div class="year"><button id="backYear" aria-label="上一年">‹</button><strong aria-live="polite"></strong><button id="forwardYear" aria-label="下一年">›</button></div><div class="months" role="group" aria-label="选择月份"></div>')
+  panel('<div class="year"><button id="backYear" aria-label="'+L("上一年","Previous year")+'">‹</button><strong aria-live="polite"></strong><button id="forwardYear" aria-label="'+L("下一年","Next year")+'">›</button></div><div class="months" role="group" aria-label="'+L("选择月份","Choose a month")+'"></div>')
   function showYear(){
-    $('.year strong').textContent=year+' 年'
+    $('.year strong').textContent=year+L(' 年','')
     $('#backYear').disabled=year<=1000
     $('#forwardYear').disabled=year>=9999
     $('.months').innerHTML=Array.from({length:12},(_,i)=>{
       const value=year+'-'+String(i+1).padStart(2,'0')
-      return '<button data-pick="'+value+'" aria-pressed="'+(value===month)+'">'+(i+1)+' 月</button>'
+      return '<button data-pick="'+value+'" aria-pressed="'+(value===month)+'">'+L((i+1)+' 月',monthName(i))+'</button>'
     }).join('')
   }
   $('#backYear').onclick=()=>{year--;showYear()}
@@ -516,6 +522,21 @@ document.onkeydown=e=>{
   if(e.key==='/'&&!document.body.classList.contains('immersed')&&!$('dialog').open&&!e.target.matches('input')){e.preventDefault();$('.search input').focus()}
 }
 let timer,version='',loading=false
+function showStatus(next){
+  const sources=[...Object.values(next.sources),next.gemini||{},...Object.values(next.calendars||{})]
+  const errors=sources.filter(s=>s.error).length
+  const last=sources.map(s=>s.success).filter(Boolean).sort().at(-1)
+  const status=next.busy?L('同步中…','Syncing…'):errors?L(errors+' 个来源异常',quantity(errors,'source')+' offline'):last?L('更新于 ','Updated ')+stamp(last).slice(5):L('等待更新','Pending')
+  $('#status').innerHTML='<span class="dot '+(errors?'warn':'')+'"></span>'+esc(status)
+}
+function populateFilters(){
+  showStatus(data)
+  $('#vendors').innerHTML=['',...names].map(n=>'<button data-v="'+n+'">'+(n?logo(n)+n:tr('全部厂商'))+'</button>').join('')
+  menu('#type','全部类型',['AI 上新','未来日程','已下线',...data.events.map(e=>e.kind)])
+  const main=data.releases.filter(r=>r.scope==='模型'||r.scope==='独立工具')
+  menu('#usage','主要上新',[...main.map(e=>e.kind),'专业模型'])
+  menu('#access','全部渠道',data.releases.filter(r=>r.scope!=='其他动态').flatMap(e=>e.channels))
+}
 async function load(manual=false){
   if(loading)return
   loading=true
@@ -525,31 +546,25 @@ async function load(manual=false){
     const res=await fetch('./data.json',{cache:'no-cache',signal:AbortSignal.timeout(30000)})
     if(!res.ok)throw Error()
     const next=await res.json()
-    const sources=[...Object.values(next.sources),next.gemini||{},...Object.values(next.calendars||{})],errors=sources.filter(s=>s.error).length
-    const last=sources.map(s=>s.success).filter(Boolean).sort().at(-1)
-    $('#status').innerHTML='<span class="dot '+(errors?'warn':'')+'"></span>'+(errors?errors+' 个来源异常':last?'更新于 '+stamp(last).slice(5):'等待更新')
+    showStatus(next)
     const v=next.generatedAt
-    if(manual)notice(version===v?'已是网站最新版本':'已载入最新数据')
+    if(manual)notice(version===v?L("已是网站最新版本","You are up to date"):L("已载入最新数据","Latest data loaded"))
     if(version!==v){
       const first=!data
       version=v
       data=next;names=Object.keys(data.sources)
-      if(first)$('#vendors').innerHTML=['',...names].map(n=>'<button data-v="'+n+'">'+(n?logo(n)+n:'全部厂商')+'</button>').join('')
-      menu('#type','全部类型',['AI 上新','未来日程','已下线',...data.events.map(e=>e.kind)])
-      const main=next.releases.filter(r=>r.scope==='模型'||r.scope==='独立工具')
-      menu('#usage','主要上新',[...main.map(e=>e.kind),'专业模型'])
-      menu('#access','全部渠道',next.releases.filter(r=>r.scope!=='其他动态').flatMap(e=>e.channels))
+      populateFilters()
       index()
       checkUpdates()
       if(first&&mode==='月历'&&events.length&&!calendarData().some(e=>e.day.startsWith(month)))navigate(events[0].day)
       else render()
     }
-    if('Translator'in window&&!events.some(e=>e.auto)&&!events.some(e=>e.tried)){if(events[0])events[0].tried=true;enableTranslation(false)}
+    if(!english&&'Translator'in window&&!events.some(e=>e.auto)&&!events.some(e=>e.tried)){if(events[0])events[0].tried=true;enableTranslation(false)}
     timer=setTimeout(load,15*60*1000)
   }catch{
-    $('#status').textContent=data?'更新失败 · 保留旧数据':'数据未加载'
-    if(!data)$('#left').innerHTML='<p role="alert">暂时无法读取日历，请检查网络后点击右上角刷新。</p>'
-    if(manual)notice('刷新失败，请稍后重试')
+    $('#status').textContent=data?L("更新失败 · 保留旧数据","Update failed · Showing previous data"):L("数据未加载","Data unavailable")
+    if(!data)$('#left').innerHTML='<p role="alert">'+L("暂时无法读取日历，请检查网络后点击右上角刷新。","Calendar unavailable. Check your connection and refresh.")+'</p>'
+    if(manual)notice(L("刷新失败，请稍后重试","Refresh failed. Please try again later."))
     timer=setTimeout(load,60000)
   }finally{
     loading=false
@@ -582,13 +597,13 @@ const watchKey=(company,term='')=>company+'|'+term
 const watchTitle=e=>e.title.replace(/\s*(更新|发布)$/,'').trim()
 function watchButton(company,term=''){
   const k=watchKey(company,term),active=watching.has(k)
-  return '<button class="follow" data-watch="'+esc(k)+'" aria-pressed="'+active+'">'+(active?'✓ 已关注 ':'＋ 关注 ')+esc(term||company)+'</button>'
+  return '<button class="follow" data-watch="'+esc(k)+'" aria-pressed="'+active+'">'+(active?L("✓ 已关注 ","✓ Following "):L("＋ 关注 ","+ Follow "))+esc(enTitle(term||company))+'</button>'
 }
 function bookmark(e){
-  return '<button class="bookmark" data-save="'+esc(favoriteKey(target(e)))+'" aria-pressed="'+savedItem(e)+'">'+(savedItem(e)?'★ 已收藏':'☆ 收藏')+'</button>'
+  return '<button class="bookmark" data-save="'+esc(favoriteKey(target(e)))+'" aria-pressed="'+savedItem(e)+'">'+(savedItem(e)?L("★ 已收藏","★ Saved"):L("☆ 收藏","☆ Save"))+'</button>'
 }
 function mark(e){
-  return savedItem(e)?'<span class="gold" aria-label="已收藏">★</span>':''
+  return savedItem(e)?'<span class="gold" aria-label="'+L("已收藏","Saved")+'">★</span>':''
 }
 function personal(e){
   const items=e.state?[e]:e.related||[]
@@ -597,7 +612,7 @@ function personal(e){
 }
 function following(e){
   if(watching.has(watchKey(e.company)))return true
-  const fields=[e.title,e.zh,e.excerpt,e.model,...(e.related||[]).map(r=>r.title),...(e.lives||[]).map(m=>m.name)].filter(Boolean).map(fold)
+  const fields=[e.title,enTitle(e.title),e.zh,e.excerpt,e.model,...(e.related||[]).map(r=>r.title),...(e.lives||[]).map(m=>m.name)].filter(Boolean).map(fold)
   for(const k of watching){
     const company=k.split('|')[0],term=k.slice(company.length+1)
     if((!company||e.company===company)&&term&&fields.some(s=>s.includes(fold(term))))return true
@@ -609,19 +624,19 @@ function showShelf(){
   const entries=manage?[]:favorites?records.filter(e=>target(e)===e&&savedItem(e)):events.concat(plans).filter(following)
   const list=uniqueStories(entries.filter(matches)).sort((a,b)=>b.when.localeCompare(a.when))
   const topics=[...watching].filter(k=>!k.endsWith('|'))
-  const toolbar='<div class="shelfBar">'+['动态','收藏','管理'].map((t,i)=>'<button data-tab="'+t+'" aria-pressed="'+(shelfTab===t)+'">'+['关注动态','我的收藏','管理关注'][i]+'</button>').join('')+'</div>'
-  const options=manage?'<div class="subscriptions"><h3>关注厂商</h3><div class="personal">'+names.map(n=>watchButton(n)).join('')+'</div>'+
-    '<h3>型号与关键词</h3><form id="topicForm"><input type="text" aria-label="关注关键词" maxlength="60" placeholder="例如 Claude Opus 或 Gemini" required><button>添加关注</button></form>'+
-    '<div class="personal">'+topics.map(k=>watchButton(k.split('|')[0],k.slice(k.indexOf('|')+1))).join('')+'</div><p class="sub">在详情中关注型号，或添加关键词追踪整个系列。点击已关注的项目即可取消。</p></div>':''
-  const feed=manage?'':list.map(e=>'<div class="savedRow"><button class="card" data-id="'+e.id+'"><span class="meta">'+logo(e.company)+e.company+tag(e)+'<time>'+esc(e.when||'日期待定')+'</time></span><strong>'+highlight(title(e))+'</strong><span class="original rich">'+highlight(preview(e))+'</span></button>'+(favorites?bookmark(e):'')+'</div>').join('')
-  $('#shelf').innerHTML=toolbar+(manage?options:feed||'<div class="empty">'+(entries.length?'暂无匹配结果':favorites?'打开任意消息，点「☆ 收藏」就能留在这里。':'在消息详情里关注型号，或到「管理关注」选择厂商和关键词。')+'</div>')
-  $('#summary').textContent=manage?'已关注 '+watching.size+' 项':list.length+' 条'+(favorites?'收藏':'相关动态')
+  const toolbar='<div class="shelfBar">'+['动态','收藏','管理'].map((t,i)=>'<button data-tab="'+t+'" aria-pressed="'+(shelfTab===t)+'">'+[L("关注动态","Following"),L("我的收藏","Saved"),L("管理关注","Manage")][i]+'</button>').join('')+'</div>'
+  const options=manage?'<div class="subscriptions"><h3>'+L("关注厂商","Follow companies")+'</h3><div class="personal">'+names.map(n=>watchButton(n)).join('')+'</div>'+
+    '<h3>'+L("型号与关键词","Models & keywords")+'</h3><form id="topicForm"><input type="text" aria-label="'+L("关注关键词","Keyword")+'" maxlength="60" placeholder="'+L("例如 Claude Opus 或 Gemini","e.g. Claude Opus or Gemini")+'" required><button>'+L("添加关注","Follow")+'</button></form>'+
+    '<div class="personal">'+topics.map(k=>watchButton(k.split('|')[0],k.slice(k.indexOf('|')+1))).join('')+'</div><p class="sub">'+L("在详情中关注型号，或添加关键词追踪整个系列。点击已关注的项目即可取消。","Follow a model in its details or add a keyword to follow a whole series. Select a followed item to unfollow it.")+'</p></div>':''
+  const feed=manage?'':list.map(e=>'<div class="savedRow"><button class="card" data-id="'+e.id+'"><span class="meta">'+logo(e.company)+e.company+tag(e)+'<time>'+esc(tr(e.when||'日期待定'))+'</time></span><strong>'+highlight(title(e))+'</strong><span class="original rich">'+highlight(preview(e))+'</span></button>'+(favorites?bookmark(e):'')+'</div>').join('')
+  $('#shelf').innerHTML=toolbar+(manage?options:feed||'<div class="empty">'+(entries.length?L("暂无匹配结果","No results found"):favorites?L("打开任意消息，点「☆ 收藏」就能留在这里。","Open an item and choose ☆ Save to keep it here."):L("在消息详情里关注型号，或到「管理关注」选择厂商和关键词。","Follow a model from its details, or choose companies and keywords under Manage."))+'</div>')
+  $('#summary').textContent=english?(manage?'Following: '+watching.size:favorites?'Saved: '+list.length:'Updates: '+list.length):manage?'已关注 '+watching.size+' 项':list.length+' 条'+(favorites?'收藏':'相关动态')
   if(manage)$('#topicForm').onsubmit=ev=>{
     ev.preventDefault()
     const input=$('#topicForm input'),term=input.value.trim()
-    if(!fold(term)||term.includes('|')){notice('请输入有效关键词，请勿使用竖线');return}
+    if(!fold(term)||term.includes('|')){notice(L("请输入有效关键词，请勿使用竖线","Enter a keyword without the vertical bar."));return}
     if(!topics.some(k=>k[0]==='|'&&fold(k.slice(1))===fold(term)))togglePersonal(watching,watchKey('',term))
-    else notice('已关注该关键词')
+    else notice(L("已关注该关键词","Already following this keyword"))
   }
 }
 function togglePersonal(set,k){
@@ -629,9 +644,9 @@ function togglePersonal(set,k){
   if(active)set.delete(k)
   else set.add(k)
   try{localStorage.setItem(set===saved?'stars':'watching',JSON.stringify([...set]))}
-  catch{if(active)set.add(k);else set.delete(k);notice('保存失败，请检查浏览器存储空间');return}
-  if(set===saved&&!active)notice('已添加到「关注与收藏 · 我的收藏」')
-  if(set===watching&&!active)notice('已添加到「关注与收藏 · 关注动态」')
+  catch{if(active)set.add(k);else set.delete(k);notice(L("保存失败，请检查浏览器存储空间","Could not save. Check your browser storage."));return}
+  if(set===saved&&!active)notice(L("已添加到「关注与收藏 · 我的收藏」","Added to Saved"))
+  if(set===watching&&!active)notice(L("已添加到「关注与收藏 · 关注动态」","Added to Following"))
   refreshPersonalButtons()
   updateBadge()
   render()
@@ -641,7 +656,7 @@ function refreshPersonalButtons(){
     const k=b.dataset.watch
     const active=k?watching.has(k):saved.has(b.dataset.save)
     b.setAttribute('aria-pressed',String(active))
-    b.textContent=k?(active?'✓ 已关注 ':'＋ 关注 ')+(k.slice(k.indexOf('|')+1)||k.split('|')[0]):(active?'★ 已收藏':'☆ 收藏')
+    b.textContent=k?(active?L("✓ 已关注 ","✓ Following "):L("＋ 关注 ","+ Follow "))+enTitle(k.slice(k.indexOf('|')+1)||k.split('|')[0]):(active?L("★ 已收藏","★ Saved"):L("☆ 收藏","☆ Save"))
   }
 }
 
@@ -708,11 +723,11 @@ async function checkWall(file){
   }finally{URL.revokeObjectURL(url)}
 }
 function wallGallery(){
-  $('#walls').innerHTML=wallNames.map((name,i)=>i&&name?'<button data-wall="'+i+'" title="'+esc(name)+'" aria-label="'+esc(name)+'">'+
-    (i<=builtin?'<img loading="lazy" alt="" src="./walls/thumb/'+i+'.webp">'+(movingWall(i)?'<span>▶ 动态</span>':''):
-    (movingWall(i)?'<video muted playsinline preload="metadata" src="'+wallUrl(i)+'#t=0.2"></video><span>▶ 动态</span>':'<img loading="lazy" alt="" src="'+wallUrl(i)+'">'))+'</button>':'').join('')
+  $('#walls').innerHTML=wallNames.map((name,i)=>i&&name?'<button data-wall="'+i+'" title="'+esc(tr(name))+'" aria-label="'+esc(tr(name))+'">'+
+    (i<=builtin?'<img loading="lazy" alt="" src="./walls/thumb/'+i+'.webp">'+(movingWall(i)?'<span>'+L("▶ 动态","▶ Video")+'</span>':''):
+    (movingWall(i)?'<video muted playsinline preload="metadata" src="'+wallUrl(i)+'#t=0.2"></video><span>'+L("▶ 动态","▶ Video")+'</span>':'<img loading="lazy" alt="" src="'+wallUrl(i)+'">'))+'</button>':'').join('')
   $('#uploadWall').disabled=!wallDB
-  $('#wallHint').textContent=wallDB?'图片和视频仅保存在此浏览器，自动加入随机壁纸。':'浏览器存储暂不可用，仍可使用内置壁纸。'
+  $('#wallHint').textContent=wallDB?L("图片和视频仅保存在此浏览器，自动加入随机壁纸。","Your files stay in this browser and join the wallpaper rotation."):L("浏览器存储暂不可用，仍可使用内置壁纸。","Browser storage unavailable. Built-in wallpapers still work.")
   updateWallControls()
 }
 const root=document.documentElement
@@ -768,7 +783,7 @@ function showWall(i){
   },{once:true})
   media.onerror=()=>{
     if(!media.isConnected)return
-    notice('壁纸加载失败，已切换为备用背景')
+    notice(L("壁纸加载失败，已切换为备用背景","Could not load wallpaper. Using a fallback."))
     showWall(i===5?0:5)
   }
   holder.append(media)
@@ -777,10 +792,10 @@ function showWall(i){
 }
 function updateWallControls(){
   if(!$('#walls'))return
-  $('#wallName').textContent=wallNames[wallId]||'纯色背景'
+  $('#wallName').textContent=tr(wallNames[wallId]||'纯色背景')
   $('#wallPause').hidden=!movingWall(wallId)
   $('#removeWall').hidden=!customWalls.has(wallId)
-  $('#wallPause').textContent=manualPause?'播放':'暂停'
+  $('#wallPause').textContent=manualPause?L("播放","Play"):L("暂停","Pause")
   $('#wallMode').value=localStorage.wallMode||'random'
   $('#wallMode option[value="fixed"]').disabled=!wallId
   $('#walls').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.wall)===wallId))
@@ -794,12 +809,12 @@ $('dialog').addEventListener('close',()=>{
   if(!$('dialog').open&&$('#walls'))$('#panel').replaceChildren()
 })
 $('#wallSettings').onclick=()=>{
-  panel('<h3>壁纸与外观</h3><div class="wallBar"><b id="wallName"></b><button id="wallPause"></button><button id="shuffle">换一张</button></div>'+
-    '<div id="walls"></div><div class="wallBar"><button id="uploadWall">＋ 添加壁纸</button><button id="removeWall" hidden>移除当前壁纸</button></div>'+
+  panel('<h3>'+L("壁纸与外观","Appearance")+'</h3><div class="wallBar"><b id="wallName"></b><button id="wallPause"></button><button id="shuffle">'+L("换一张","Shuffle")+'</button></div>'+
+    '<div id="walls"></div><div class="wallBar"><button id="uploadWall">'+L("＋ 添加壁纸","+ Add wallpaper")+'</button><button id="removeWall" hidden>'+L("移除当前壁纸","Remove wallpaper")+'</button></div>'+
     '<input id="wallFile" hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm" multiple><div class="sub" role="status" id="wallHint"></div>'+
-    '<label class="wallBar">打开网页时<select id="wallMode"><option value="random">随机静态壁纸</option><option value="all">随机全部壁纸</option><option value="fixed">固定当前</option><option value="off">纯色背景</option></select></label>'+
-    '<label class="wallBar">面板浓度<input type="range" min="44" max="94" value="'+(Number(localStorage.glass)||64)+'"><output id="opacity"></output></label>'+
-    '<div class="sub">点缩略图可预览。选择「固定当前」可在下次打开时保留。</div>')
+    '<label class="wallBar">'+L("打开网页时","On startup")+'<select id="wallMode"><option value="random">'+L("随机静态壁纸","Random image")+'</option><option value="all">'+L("随机全部壁纸","Random image or video")+'</option><option value="fixed">'+L("固定当前","Pin current")+'</option><option value="off">'+L("纯色背景","Solid background")+'</option></select></label>'+
+    '<label class="wallBar">'+L("面板浓度","Panel opacity")+'<input type="range" min="44" max="94" value="'+(Number(localStorage.glass)||64)+'"><output id="opacity"></output></label>'+
+    '<div class="sub">'+L("点缩略图可预览。选择「","Select a thumbnail to preview. Choose “")+L("固定当前","Pin current")+L("」可在下次打开时保留。","” to keep it next time.")+'</div>')
   glass(localStorage.glass)
   wallGallery()
   $('#uploadWall').onclick=()=>$('#wallFile').click()
@@ -808,7 +823,7 @@ $('#wallSettings').onclick=()=>{
     const files=Array.from(input.files)
     if(!files.length)return
     button.disabled=true
-    hint.textContent='正在读取壁纸…'
+    hint.textContent=L("正在读取壁纸…","Loading wallpapers…")
     let added=0,last
     for(const file of files){
       try{
@@ -823,12 +838,12 @@ $('#wallSettings').onclick=()=>{
       showWall(last)
     }
     if($('#walls'))wallGallery()
-    hint.textContent='已添加 '+added+' 张'+(added<files.length?'，另有 '+(files.length-added)+' 个文件未添加，请检查格式或存储空间。':'。选择「固定当前」可在下次打开时保留。')
+    hint.textContent=english?'Added '+added+' of '+files.length+'. '+(added<files.length?'Check file format or storage space.':'Select Pin current to keep this wallpaper.'):'已添加 '+added+' 张'+(added<files.length?'，另有 '+(files.length-added)+' 个文件未添加，请检查格式或存储空间。':'。选择「'+L("固定当前","Pin current")+L("」可在下次打开时保留。","” to keep it next time.")+'')
   }
   $('#removeWall').onclick=async()=>{
     const id=wallId
-    if(!customWalls.has(id)||!confirm('从壁纸库移除「'+wallNames[id]+'」？电脑上的原文件会保留。'))return
-    try{await saveWall(null,id)}catch{$('#wallHint').textContent='无法移除，请检查浏览器存储。';return}
+    if(!customWalls.has(id)||!confirm(L('从壁纸库移除「'+wallNames[id]+'」？电脑上的原文件会保留。','Remove '+wallNames[id]+' from this browser? The original file will be kept.')))return
+    try{await saveWall(null,id)}catch{$('#wallHint').textContent=L("无法移除，请检查浏览器存储。","Could not remove. Check your browser storage.");return}
     const url=wallUrl(id)
     customWalls.delete(id)
     delete wallNames[id]
@@ -856,6 +871,7 @@ $('#wallSettings').onclick=()=>{
   $('.wallBar input').oninput=e=>glass(localStorage.glass=e.target.value)
 }
 glass(localStorage.glass)
+setupLanguage()
 initFeatures()
 loadWalls()
 load()
