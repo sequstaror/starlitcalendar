@@ -3,6 +3,7 @@ import releases
 import plans
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
@@ -32,17 +33,25 @@ def init():
           company TEXT PRIMARY KEY, attempted TEXT, success TEXT, error TEXT);
         """)
 
+def collect(name):
+    if name in plans.PAGES:
+        return plans.fetch(name)
+    return releases.fetch_gemini() if name=="Gemini API" else fetch(name)
+
 def refresh(name):
     schedule = name in plans.PAGES
     try:
-        if schedule:
-            rows=plans.fetch(name)
-        else:
-            rows = releases.fetch_gemini() if name=="Gemini API" else fetch(name)
+        try:
+            rows=collect(name)
+        except (OSError,HTTPException) as exc:
+            if isinstance(exc,HTTPError) and exc.code not in (408,500,502,503,504):
+                raise
+            time.sleep(3)
+            rows=collect(name)
         error = ""
     except Exception as e:
         rows = []
-        error = str(e)[:160]
+        error = str(e)[:160] or type(e).__name__
     now = datetime.now(timezone.utc).isoformat()
     with sqlite3.connect(DB,timeout=20) as db:
         if schedule:

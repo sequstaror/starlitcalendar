@@ -64,7 +64,12 @@ def parse(name, s):
             if title and link:
                 yield block[:10],title,link,"",""
     else:
-        for item in ET.fromstring(s).iter("item"):
+        items=ET.fromstring(s).findall(".//item")
+        if name in ("AMD","Intel") and not any(
+            item.findtext("title") and item.findtext("pubDate") and item.findtext("link") for item in items
+        ):
+            raise ValueError("未识别到新闻列表，请检查官方来源")
+        for item in items:
             title = plain(item.findtext("title"))
             if name in ("AMD","Intel") and not re.search(r"\bAI\b|artificial intelligence|instinct|gaudi|inference|machine learning",title,re.I):
                 continue

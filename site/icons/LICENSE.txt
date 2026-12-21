@@ -1,4 +1,5 @@
-AMD, Intel: Simple Icons (CC0) https://simpleicons.org/
+AMD, Intel, GitHub, Bilibili, YouTube, Patreon, Gmail: Simple Icons (CC0) https://simpleicons.org/
+Sequstaror avatar: https://github.com/Sequstaror
 Other brand icons: https://github.com/lobehub/lobe-icons
 MIT License
 

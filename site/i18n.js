@@ -2,6 +2,10 @@
 let english = localStorage.language ? localStorage.language === 'en' : !/^zh\b/i.test(navigator.language||"zh")
 const L = (zh,en) => english ? en : zh
 const labels = {
+  '作者与赞助':'Creator & support','哔哩哔哩':'Bilibili','按月赞助':'Monthly support',
+  '赞美伟大的开源精神，但我的生活还要继续，希望您能赞助我，以支持我未来不断产出内容，感激不尽！':'Long live open source! I still have bills to pay, though. If you’d like to help me keep creating, I’d be grateful for your support!',
+  '如果您有建议或想法，欢迎发邮件给我':'Email me your ideas or feedback',
+  '关于星历':'About','免责声明':'Disclaimer','隐私说明':'Privacy',
   'MiniMax 内部模型（MIM）开启小范围内测':'Limited beta for the MiniMax Internal Model (MIM)',
   '美国超级智能基础设施的地面建设与太空计划':'US superintelligence infrastructure on Earth and in space',
   '更新接口 /chat/completions JSON 输出':'JSON output for the /chat/completions endpoint.',

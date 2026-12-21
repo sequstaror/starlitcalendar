@@ -287,6 +287,12 @@ function render(reset=false){
     return arr.map(e=>'<button class="card" data-id="'+e.id+'"><span class="meta">'+logo(e.company,19)+e.company+mark(e)+tag(e)+linkWarning(e)+'<time>'+clock(e)+'</time></span><strong>'+highlight(title(e))+'</strong><span class="original'+(e.related||e.state?' rich':'')+'">'+highlight(preview(e))+'</span></button>').join('')
   }
   let feed=cards(chosen)||'<div class="empty">'+L("当天暂无匹配的消息","No matching updates for this day")+'</div>'
+  if(!chosen.length&&selected===today()&&mode==='月历'&&!vendor&&!q&&!$('#type').value){
+    const latest=events[0]?.day
+    feed='<div class="empty">'+L('今天暂未收录新动态','No updates collected for today yet')+
+      '<div class="sub" id="syncHint">'+esc($('#status').textContent)+'</div>'+
+      (latest?'<div class="sub">'+L('最近一条动态发布于 ','Latest announcement: ')+latest+'</div>':'')+'</div>'
+  }
   if(!list&&chosen.length<3){
     const prev=selected<=today()&&dates.find(d=>d<selected)
     if(prev)feed+='<div class="listhead">'+L("此前动态　","Earlier updates · ")+prev+'</div>'+cards(days.get(prev))
@@ -480,6 +486,47 @@ $('#jump').onchange=()=>{
   $('#feed').scrollTop=0
 }
 $('#settings').onclick=$('#status').onclick=settings
+function sourceCoverage(){
+  const tracked=[
+    ['OpenAI',L('官方新闻、API 弃用公告','Official news and API deprecations')],
+    ['Anthropic',L('新闻中心、Claude API 弃用公告','Newsroom and Claude API deprecations')],
+    ['xAI',tr('Grok 新闻与产品动态')],
+    ['Google',L('AI 博客、Gemini API 模型发布与退役','AI blog, Gemini API model launches and retirements')],
+    ['Microsoft',tr('Microsoft Foundry 博客')],
+    ['Apple',tr('机器学习研究')],
+    ['DeepSeek',tr('API 更新日志')],
+    ['Qwen',L('Hugging Face 模型仓库创建记录','Model repository creation on Hugging Face')],
+    ['MiniMax',tr('模型发布日志')],
+    ['NVIDIA',L('官方博客、GTC 和 CES 日程','Official blog and GTC and CES schedules')],
+    ['AMD',tr('新闻稿 · AI 相关')],
+    ['Intel',tr('新闻稿 · AI 相关')]
+  ]
+  return '<h3>'+L('目前监控','What we track')+'</h3><p>'+
+    L('星历计划每半小时检查 18 个官方来源，收录模型发布、产品更新、研究动态、部分官方活动和 API 下线公告。','We check 18 official sources on a 30-minute schedule for model releases, product updates, research, selected events and API retirements.')+
+    '</p><details class="coverage"><summary>'+L('查看 12 家厂商的监控范围','See coverage by company')+'</summary>'+
+    tracked.map(([name,scope])=>'<div>'+logo(name,16)+'<b>'+name+'</b><span>'+esc(scope)+'</span></div>').join('')+
+    '</details><h3>'+L('尚未覆盖','What we don’t track')+'</h3><p>'+
+    L('未单独监控 GitHub 发版、社交账号、Google DeepMind 和 Qwen 博客、DeepSeek 的 Hugging Face 仓库，也未完整收录 ChatGPT、Codex、Claude Code 和 Gemini CLI 的更新日志。仅在这些渠道发布的消息可能不会出现在日历里。','We don’t monitor GitHub releases, social posts, the Google DeepMind and Qwen blogs or DeepSeek’s Hugging Face repositories. Coverage of ChatGPT, Codex, Claude Code and Gemini CLI changelogs is incomplete. Updates announced only there may be missing.')+
+    '</p><p class="sub">'+L('同步可能延迟，历史收录范围有限。日期精度和开放范围以原始公告为准。','Updates can be delayed and historical coverage is limited. Check the original announcement for timing and availability.')+'</p>'
+}
+$('.authorInfo').onclick=e=>{
+  if(!e.target.matches('button'))return
+  const info={
+    about:[
+      L('仰望星空，记录智能时代的每一次闪耀。','Looking up at the stars, we capture each bright moment in the age of AI.'),
+      L('星历诞生于一个简单的想法，希望通过一张日历，轻松了解全球 AI 的每一次重要进展。','Starlit Calendar began with a simple idea. What if one calendar could make it easy to follow every major AI development around the world?'),
+      L('星历是一份独立维护的 AI 发布动态日历。目前汇总 12 家厂商的公开信息，你可以按日期回顾各家厂商的模型发布与产品更新，也可以关注感兴趣的厂商，查看接下来的官方活动、新闻。','Starlit Calendar is an independently maintained calendar of AI releases. It brings together public announcements from 12 companies. Browse model launches and product updates by date, or follow companies that interest you to see upcoming events and the latest news.'),
+    ],
+    disclaimer:L('星历与所收录的厂商没有隶属或合作关系。自动翻译、摘要和分类可能有误，收录也可能遗漏或延迟。预告和开放时间可能调整，请以厂商官方原文为准。各品牌名称和商标归其权利人所有。','Starlit Calendar is independent of the companies listed. Automated translations, summaries and categories may contain errors. Coverage may be incomplete or delayed, and schedules can change. Check the original announcements for details. Brand names and trademarks belong to their respective owners.'),
+    privacy:L('关注、收藏、阅读偏好和自定义壁纸保存在当前浏览器中。清除网站数据会删除这些内容。打开外部链接后，相关平台按各自的隐私政策处理访问数据。赞助由 Patreon 处理，星历不收集支付信息。','Your follows, bookmarks, preferences and custom wallpapers are stored in this browser. Clearing site data removes them. External sites handle visits under their own privacy policies. Patreon processes your payment. Starlit Calendar does not collect payment details.')
+  }
+  $('#author').hidePopover()
+  $('#authorButton').focus()
+  const paragraphs=[].concat(info[e.target.id])
+  panel('<h2>'+esc(e.target.textContent)+'</h2>'+paragraphs.map((text,i)=>
+    '<p'+(i===0&&e.target.id==='about'?' class="aboutLead"':'')+'>'+esc(text)+'</p>').join('')+
+    (e.target.id==='about'?sourceCoverage():''))
+}
 $('#close').onclick=()=>$('dialog').close()
 $('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()}
 $('.search input').oninput=()=>change(true)
@@ -521,13 +568,35 @@ document.onkeydown=e=>{
   if(e.key==='Escape'&&!$('#ambient').hidden){leaveAmbient();return}
   if(e.key==='/'&&!document.body.classList.contains('immersed')&&!$('dialog').open&&!e.target.matches('input')){e.preventDefault();$('.search input').focus()}
 }
-let timer,version='',loading=false
+let timer,version='',loading=false,lastRead=0,calendarDay=today()
+function refreshDay(){
+  const now=today()
+  if(now===calendarDay)return
+  if(mode==='月历'&&selected===calendarDay&&!query()){
+    selected=now
+    month=now.slice(0,7)
+  }
+  calendarDay=now
+  render()
+}
+setInterval(refreshDay,60000)
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return
+  refreshDay()
+  if(Date.now()-lastRead>60000)load()
+})
 function showStatus(next){
   const sources=[...Object.values(next.sources),next.gemini||{},...Object.values(next.calendars||{})]
-  const errors=sources.filter(s=>s.error).length
+  const errors=sources.filter(s=>s.error||!s.success).length
   const last=sources.map(s=>s.success).filter(Boolean).sort().at(-1)
-  const status=next.busy?L('同步中…','Syncing…'):errors?L(errors+' 个来源异常',quantity(errors,'source')+' offline'):last?L('更新于 ','Updated ')+stamp(last).slice(5):L('等待更新','Pending')
-  $('#status').innerHTML='<span class="dot '+(errors?'warn':'')+'"></span>'+esc(status)
+  const stale=last&&Date.now()-Date.parse(last)>60*60*1000
+  const status=next.busy?L('同步中…','Syncing…'):
+    errors?L(errors+' 个来源异常',quantity(errors,'source')+' offline'):
+    stale?L('同步延迟 ','Sync delayed ')+stamp(last).slice(5):
+    L('已检查 ','Checked ')+stamp(last).slice(5)
+  $('#status').innerHTML='<span class="dot '+(errors||stale?'warn':'')+'"></span>'+esc(status)
+  if($('#syncHint'))$('#syncHint').textContent=status
+  return stale
 }
 function populateFilters(){
   showStatus(data)
@@ -546,23 +615,23 @@ async function load(manual=false){
     const res=await fetch('./data.json',{cache:'no-cache',signal:AbortSignal.timeout(30000)})
     if(!res.ok)throw Error()
     const next=await res.json()
-    showStatus(next)
+    const stale=showStatus(next)
+    lastRead=Date.now()
     const v=next.generatedAt
-    if(manual)notice(version===v?L("已是网站最新版本","You are up to date"):L("已载入最新数据","Latest data loaded"))
+    if(manual)notice(stale?L("网站采集延迟，正在显示上次数据","Sync delayed. Showing the last snapshot."):version===v?L("网站暂无更新","No new site data"):L("已载入最新数据","Latest data loaded"))
     if(version!==v){
-      const first=!data
-      version=v
       data=next;names=Object.keys(data.sources)
       populateFilters()
       index()
       checkUpdates()
-      if(first&&mode==='月历'&&events.length&&!calendarData().some(e=>e.day.startsWith(month)))navigate(events[0].day)
-      else render()
+      render()
+      version=v
     }
     if(!english&&'Translator'in window&&!events.some(e=>e.auto)&&!events.some(e=>e.tried)){if(events[0])events[0].tried=true;enableTranslation(false)}
     timer=setTimeout(load,15*60*1000)
   }catch{
     $('#status').textContent=data?L("更新失败 · 保留旧数据","Update failed · Showing previous data"):L("数据未加载","Data unavailable")
+    if($('#syncHint'))$('#syncHint').textContent=$('#status').textContent
     if(!data)$('#left').innerHTML='<p role="alert">'+L("暂时无法读取日历，请检查网络后点击右上角刷新。","Calendar unavailable. Check your connection and refresh.")+'</p>'
     if(manual)notice(L("刷新失败，请稍后重试","Refresh failed. Please try again later."))
     timer=setTimeout(load,60000)

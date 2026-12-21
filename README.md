@@ -1,19 +1,27 @@
 # 星历 · AI 发布日历
 
-[浏览星历](https://sequstaror.github.io/starlitcalendar/) 
+[浏览星历](https://sequstaror.github.io/starlitcalendar/) · [English](README.en.md)
 
-「关于星历」
+## 关于星历
 
 仰望星空，记录智能时代的每一次闪耀。
 星历诞生于一个简单的想法，希望通过一张日历，轻松了解全球 AI 的每一次重要进展。
 
-星历是独立动态整理的非官方网站，汇总 12 家厂商的公开信息。日期精度和开放范围以原始公告为准。官方信息源可能暂时不可访问，历史收录范围有限。部分中文内容由浏览器翻译。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
+星历是一份独立维护的中英文 AI 发布日历。可以按日期回顾模型发布与产品更新，关注感兴趣的厂商，查看官方活动和模型下线计划。点击右上角的 EN 或中文即可切换语言。
 
-## 本地预览
+**目前监控** 12 家厂商的 18 个官方来源，包括新闻中心、博客、部分 API 与模型日志、模型仓库创建记录、弃用公告和活动页面。点击右上角头像，打开「关于星历」即可查看各厂商的监控范围。
+
+**尚未覆盖** GitHub 发版、社交账号、Google DeepMind 和 Qwen 博客、DeepSeek 的 Hugging Face 仓库，以及 ChatGPT、Codex、Claude Code 和 Gemini CLI 的完整更新日志。只在这些渠道发布的动态可能不会显示。
+
+同步可能延迟，历史收录范围有限。请以原始公告中的时间和开放范围为准。部分中文内容由浏览器翻译。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
+
+## 界面预览
 <img width="2559" height="1406" alt="QQ_2026-12-21_13-20-53" src="https://github.com/user-attachments/assets/7ad37506-311a-427b-9975-0e5e30e68441" />
 <img width="2559" height="1399" alt="QQ_2026-12-21_13-20-41" src="https://github.com/user-attachments/assets/9e711118-9d86-4ba0-a84c-1a4f57f90efb" />
 <img width="2559" height="1404" alt="QQ_2026-12-21_13-23-44" src="https://github.com/user-attachments/assets/ca261b1f-93a6-4add-a2f4-b620fea00ecc" />
 
+
+## 本地运行
 
 使用 Python 3.12，在项目根目录依次运行
 

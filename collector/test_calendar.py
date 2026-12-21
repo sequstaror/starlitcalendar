@@ -9,17 +9,25 @@ import plans
 def check():
     with patch.object(sqlite3,"connect",return_value=sqlite3.connect(":memory:")):
         app.init()
-        with patch.object(app,"fetch",return_value=[("Apple","2025-01-01","test","https://machinelearning.apple.com/test","","研究")]):
+        rows=[("Apple","2025-01-01","test","https://machinelearning.apple.com/test","","研究")]
+        with patch.object(app,"fetch",return_value=rows):
             app.refresh("Apple")
             app.refresh("Apple")
         before=app.snapshot()
         assert len(before["events"])==1
-        with patch.object(app,"fetch",side_effect=OSError("offline")):
+        with patch.object(app.time,"sleep"), patch.object(app,"fetch",side_effect=OSError("offline")) as failed:
             app.refresh("Apple")
+            assert failed.call_count==2
         after=app.snapshot()
         assert after["events"]==before["events"]
         assert after["sources"]["Apple"]["error"]=="offline"
         assert after["sources"]["Apple"]["success"]==before["sources"]["Apple"]["success"]
+        with patch.object(app.time,"sleep"), patch.object(app,"fetch",side_effect=[TimeoutError(),rows]):
+            app.refresh("Apple")
+        assert not app.snapshot()["sources"]["Apple"]["error"]
+        with patch.object(app,"fetch",side_effect=HTTPError("https://example.org",429,"limited",{},None)) as limited:
+            app.refresh("Apple")
+            assert limited.call_count==1
         link=before["events"][0]["url"]
         with patch.object(app,"build_opener") as opener:
             assert app.check_link("https://openai.com.example.org/") is None
@@ -39,6 +47,14 @@ def check():
     assert next(sources.parse("Apple",xml))[0]=="2026-01-01"
     assert next(sources.parse("Google",xml))[0]=="2026-01-01T18:00:00+00:00"
     assert not list(sources.parse("Google",xml.replace("pubDate","updated")))
+    for name in ("AMD","Intel"):
+        assert not list(sources.parse(name,xml.replace("</item>","<link>https://example.org</link></item>")))
+        try:
+            list(sources.parse(name,"<rss><channel/></rss>"))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("空订阅不能被标记为同步成功")
     try:
         sources.validate("OpenAI","https://openai.com.example.org")
     except ValueError:
@@ -139,7 +155,7 @@ def check():
         for title,state in [("Demo is now available","已开放"),("Demo 已取消","已取消"),("Demo Pro is now available","等待确认")]:
             followup=dict(event("Google",title,"new"),stamp="2027-01-10")
             assert plans.snapshot(db,"2027-01-10",[followup])[0]["status"]==state
-        with patch.object(plans,"fetch",side_effect=OSError("offline")):
+        with patch.object(app.time,"sleep"), patch.object(plans,"fetch",side_effect=OSError("offline")):
             app.refresh("NVIDIA GTC")
         assert len(app.snapshot()["plans"])==1
         heading="<tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Replacement</th></tr>"
