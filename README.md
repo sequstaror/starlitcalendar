@@ -1,8 +1,11 @@
 # 星历 · AI 发布日历
 
-[浏览星历](https://sequstaror.github.io/starlitcalendar/) · 月历、时间线、AI 上新、模型生命周期和未来日程。
+[浏览星历](https://sequstaror.github.io/starlitcalendar/) 
+「关于星历」
+仰望星空，记录智能时代的每一次闪耀。
+星历诞生于一个简单的想法，希望通过一张日历，轻松了解全球 AI 的每一次重要进展。
 
-星历是独立整理的非官方网站，汇总 12 家厂商的公开信息。日期精度和开放范围以原始公告为准。官方信息源可能暂时不可访问，历史收录范围有限。部分中文内容由浏览器翻译。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
+星历是独立动态整理的非官方网站，汇总 12 家厂商的公开信息。日期精度和开放范围以原始公告为准。官方信息源可能暂时不可访问，历史收录范围有限。部分中文内容由浏览器翻译。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
 
 ## 本地预览
 <img width="2559" height="1406" alt="QQ_2026-12-21_13-20-53" src="https://github.com/user-attachments/assets/7ad37506-311a-427b-9975-0e5e30e68441" />
