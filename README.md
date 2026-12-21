@@ -5,6 +5,8 @@
 星历是独立整理的非官方网站，汇总 12 家厂商的公开信息。日期精度和开放范围以原始公告为准。官方信息源可能暂时不可访问，历史收录范围有限。部分中文内容由浏览器翻译。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
 
 ## 本地预览
+<img width="2559" height="1406" alt="QQ_2026-12-21_13-20-53" src="https://github.com/user-attachments/assets/7ad37506-311a-427b-9975-0e5e30e68441" />
+<img width="2559" height="1399" alt="QQ_2026-12-21_13-20-41" src="https://github.com/user-attachments/assets/9e711118-9d86-4ba0-a84c-1a4f57f90efb" />
 
 使用 Python 3.12，在项目根目录依次运行
 
