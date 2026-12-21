@@ -2,6 +2,7 @@
 
 [浏览星历](https://sequstaror.github.io/starlitcalendar/) 
 「关于星历」
+
 仰望星空，记录智能时代的每一次闪耀。
 星历诞生于一个简单的想法，希望通过一张日历，轻松了解全球 AI 的每一次重要进展。
 
