@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '13,43 * * * *'
+    - cron: '8,23,38,53 * * * *'
 
 permissions: {}
 concurrency:
@@ -20,9 +20,31 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/cache/restore@v4
+        id: engine
+        with:
+          path: collector/.translation
+          key: translator-${{ runner.os }}-py312-${{ hashFiles('collector/localize.py', 'collector/requirements.txt') }}
+      - name: 准备离线翻译
+        id: prepare
+        if: steps.engine.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          python -m pip install --only-binary=:all: --target collector/.translation/lib -r collector/requirements.txt
+          python collector/localize.py
+          cd collector
+          python -c "import localize; assert next(localize.translate(['A new model for developers']))[1]"
+      - uses: actions/cache/save@v4
+        if: steps.prepare.outcome == 'success'
+        continue-on-error: true
+        with:
+          path: collector/.translation
+          key: ${{ steps.engine.outputs.cache-primary-key }}
       - name: 检查与构建
         run: |
           node --check site/app.js
@@ -33,7 +55,7 @@ jobs:
           python collector/build.py --sync
       - name: 保存公开历史
         run: |
-          git add collector/history.json
+          git add collector/history.json collector/auto-zh.json
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '更新星历公开记录'
             git push origin HEAD:main

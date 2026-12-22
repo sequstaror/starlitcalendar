@@ -63,6 +63,52 @@ def check():
         raise AssertionError("来源校验失败")
     def event(company,title,url,kind="动态"):
         return dict(company=company,title=title,url=url,stamp="2026-02-01",kind=kind,excerpt="")
+    # A program and its first model share one source. Case studies are not launches.
+    voy=event("OpenAI","Introducing OpenAI Voyager","https://openai.com/index/voyager","发布")
+    cyber=event("OpenAI","Introducing GPT‑6.2 Cyber and cyber-critical models in Daybreak","https://openai.com/index/introducing-gpt-6-2-cyber","产品")
+    cyber["excerpt"]="Meet GPT-6.2 Cyber, OpenAI’s newest cybersecurity model for security teams."
+    study=event("OpenAI","GPT-Ada helps physicists make progress on decades-old problems","paper","产品")
+    study["excerpt"]="In two preprints, physicists describe their results."
+    pair=event("Anthropic","Introducing Claude Opus 5.6 and Claude Sonnet 5.6","claude","发布")
+    for e in (voy,cyber,study,pair):
+        e["kind"]=sources.display_kind(e)
+        assert app.ZH[e["title"]]
+    assert study["kind"]=="研究" and cyber["kind"]=="模型发布"
+    news={r["title"]:r for r in releases.build([voy,cyber,study,pair])}
+    assert set(news)=={"OpenAI Voyager","GPT-Ada","GPT-6.2 Cyber","Claude Opus 5.6","Claude Sonnet 5.6"}
+    assert news["OpenAI Voyager"]["scope"]=="开放计划"
+    assert news["GPT-Ada"]["scope"]=="模型" and news["GPT-Ada"]["state"]=="限量开放"
+    assert news["GPT-Ada"]["links"]==news["OpenAI Voyager"]["links"]
+    assert all(r["brief"] and r["accessNote"] for r in news.values())
+    demo=event("OpenAI","Introducing OpenAI Demo","https://openai.com/index/demo","发布")
+    demo["excerpt"]="A new program providing access to AI models."
+    from unittest.mock import MagicMock
+    opener=MagicMock()
+    response=opener.open.return_value.__enter__.return_value
+    response.url=demo["url"]
+    response.read.return_value=b"<p>The first model we are making available is <strong>GPT-Demo</strong>.</p>"
+    demo["excerpt"]=sources.program_excerpt(demo["url"],demo["excerpt"],opener)
+    assert [r["title"] for r in releases.build([demo])]==["OpenAI Demo","GPT-Demo"]
+    assert sources.program_excerpt("https://example.org","summary",opener)=="summary"
+    assert opener.open.call_count==1
+    pair["title"]="Introducing Claude Opus 0.1 and Claude Sonnet 0.1"
+    assert len(releases.build([pair]))==2
+    assert sources.display_kind(dict(cyber,title="Introducing GPT-Demo in Test",kind="动态"))=="模型发布"
+    import localize
+    sample=dict(study,zh="",title="Future headline",excerpt="New details")
+    assert localize.clean("New Gemini model","双子座的新模式")=="Gemini的新模型"
+    assert not localize.clean("New GPT-Demo model","新的模型")
+    with patch.object(localize,"auto",{}):
+        pending=localize.apply([sample],[],{})
+        assert pending=={"Future headline","New details"}
+        with patch.object(localize,"translate",side_effect=OSError("unavailable")), patch("builtins.print"):
+            localize.update(pending)
+        assert not localize.auto and sample["excerpt"]=="New details"
+        localize.auto[localize.digest(sample["title"])]="测试标题"
+        localize.auto[localize.digest(sample["excerpt"])]="测试说明"
+        assert not localize.apply([sample],[],{})
+        assert sample["auto"]=="测试标题" and sample["summaryZh"]=="机译 · 测试说明"
+        assert localize.apply([dict(sample,excerpt="Edited details")],[],{})=={"Edited details"}
     rows=[
         event("Qwen","Qwen4","a","仓库创建"),
         event("OpenAI","Case study with GPT","b"),
@@ -84,7 +130,7 @@ def check():
                 assert len(item) in (6,7) and 0<len(item[5])<=50,item[0]
                 for summary in item[4:6]:
                     first=summary.split("。")[0][:30]
-                    assert any(word in first for word in ("模型","助手","智能体","工具","平台","功能","插件","接口","应用","托管服务","搜索引擎","计算方案","服务更新","合作预告","采购方式更新")), (item[0],first)
+                    assert any(word in first for word in ("模型","助手","智能体","工具","平台","功能","插件","接口","应用","托管服务","搜索引擎","计算方案","服务更新","合作预告","采购方式更新","合作计划")), (item[0],first)
                 for term in ("美元","计费","定价","费用","免费","价格","付费","套餐","API","Google AI Studio"):
                     assert term not in item[4]+item[5],(item[0],term)
     examples=[

@@ -2,6 +2,7 @@ import html
 import json
 import re
 import urllib.request
+from sources import is_access_program, program_model
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -60,7 +61,7 @@ def picks(e):
     if e["kind"]=="仓库创建" or re.search(r"停止服务|下线|弃用|deprecat|retir(?:e|ing)|discontinu|bug fix|安全修复|小版本修复",title,re.I):
         return
     catalog=CATALOG.get(company,{})
-    curated=catalog.get(e["url"]) or catalog.get(title)
+    curated=catalog.get(e["url"].rstrip("/")) or catalog.get(title) or catalog.get(title.replace("‑","-"))
     if curated:
         yield from curated
         return
@@ -78,6 +79,18 @@ def picks(e):
                 yield name or entry,category(name or entry),"官方发布","API",note
         return
     if re.search("Claude Conjectures",title,re.I):
+        return
+    if e["kind"]=="模型发布" and re.match(r"^(Introducing|Announcing|Meet) ",title,re.I):
+        models=re.split(r",? and |, | / ",title.split(" ",1)[1])
+        if len(models)>1 and all(re.fullmatch(r"(?:Claude |Gemini |GPT[-‑]|Grok |Qwen)[\w.‑ -]+",m) for m in models):
+            for model in models:
+                yield model,category(model),"官方发布","",body
+            return
+    if company=="OpenAI" and is_access_program(title,body):
+        yield title.removeprefix("Introducing "),"开放计划","开放范围待核实","",body
+        first=program_model(body)
+        if first:
+            yield first[1],"语言模型","开放范围待核实","",body
         return
     if company=="MiniMax" and e["kind"]=="模型发布":
         names=title.split(" / ")
@@ -125,7 +138,10 @@ def picks(e):
     yield name,category(name),state,"·".join(channels),body or e.get("zh","") or ""
 
 def scope(event,name,kind):
-    # 公告详情保留所有关联项，上新只统计具体型号和独立 AI 工具。
+    if kind=="开放计划":
+        return kind
+    if kind=="语言模型" and re.fullmatch(r"GPT[-‑][\w-]+(?:\.\d+)?",name,re.I):
+        return "模型"
     if name in ("Google Antigravity","Skydive"):
         return "独立工具"
     if kind in ("开发工具","基础设施","云平台","AI 应用"):

@@ -26,7 +26,7 @@ const labels = {
   '全部类型':'All types','全部厂商':'All companies','专业模型':'Specialized models','主要上新':'Main releases','全部渠道':'All channels',
   '北京时间':'Beijing time','本地时间':'Local time','跳至月份':'Jump to month','全部':'All','可用':'Available','发布':'Released','预览':'Preview','预告':'Announced',
   '仅日期':'Date only','产品更新':'Product update','仓库创建':'Repository created','动态':'News','开发':'Development','技术':'Technology','更新日志':'Changelog','模型发布':'Model release','研究':'Research','预告 / 预览':'Announcement / preview',
-  '临时服务已结束':'Service ended','公开预览':'Public preview','内测申请已结束':'Applications closed','分批开放':'Rolling out','官方发布':'Released','官方预告':'Announced','已公告弃用':'Deprecated','已开放':'Available','测试版':'Beta','限量开放':'Limited access','限量预览':'Limited preview',
+  '临时服务已结束':'Service ended','公开预览':'Public preview','内测申请已结束':'Applications closed','分批开放':'Rolling out','官方发布':'Released','官方预告':'Announced','已公告弃用':'Deprecated','已开放':'Available','测试版':'Beta','开放计划':'Access program','限量开放':'Limited access','限量预览':'Limited preview',
   'AI 应用':'AI app','云平台':'Cloud','图像':'Image','基础设施':'Infrastructure','多模态':'Multimodal','开发工具':'Developer tools','智能体':'Agent','编程':'Coding','视频':'Video','语言模型':'Language model','音频':'Audio',
   'Google 搜索':'Google Search','定向内测':'Private beta','客户端':'App','开放权重':'Open weights','开源':'Open source','本地部署':'Self-hosted','模型下载':'Download','申请访问':'By request','网页端':'Web',
   'API 变更':'API change','官方发布会':'Keynote','官方活动':'Event','官方计划':'Official plan','模型下线':'Model retirement','预计上线':'Expected launch',

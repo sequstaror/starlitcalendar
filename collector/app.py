@@ -1,5 +1,6 @@
 import json
 import releases
+import localize
 import plans
 import sqlite3
 import threading
@@ -11,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from urllib.error import HTTPError
-from sources import SOURCES, fetch, display_kind
+from sources import SOURCES, fetch, display_kind, is_access_program, program_excerpt, program_model
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "calendar.sqlite"
@@ -36,7 +37,21 @@ def init():
 def collect(name):
     if name in plans.PAGES:
         return plans.fetch(name)
-    return releases.fetch_gemini() if name=="Gemini API" else fetch(name)
+    if name=="Gemini API":
+        return releases.fetch_gemini()
+    rows=fetch(name)
+    if name=="OpenAI":
+        for i,(company,stamp,title,url,excerpt,kind) in enumerate(rows):
+            if not is_access_program(title,excerpt) or url.rstrip("/") in releases.CATALOG.get(name,{}):
+                continue
+            with sqlite3.connect(DB) as db:
+                previous=db.execute("SELECT excerpt FROM events WHERE url=?",(url,)).fetchone()
+            if previous and previous[0].startswith(excerpt+"\n") and program_model(previous[0]):
+                excerpt=previous[0]
+            else:
+                excerpt=program_excerpt(url,excerpt,build_opener(OfficialRedirect))
+            rows[i]=(company,stamp,title,url,excerpt,kind)
+    return rows
 
 def refresh(name):
     schedule = name in plans.PAGES
@@ -80,6 +95,7 @@ def sync():
         try:
             with ThreadPoolExecutor(6) as pool:
                 list(pool.map(refresh,[*SOURCES,"Gemini API",*plans.PAGES]))
+            snapshot(translate=True)
         finally:
             busy.release()
 
@@ -120,7 +136,7 @@ def check_links(limit=8):
                 SET checked=excluded.checked,status=coalesce(excluded.status,status)""",(url,now.isoformat(),status))
             db.commit()
 
-def snapshot():
+def snapshot(translate=False):
     with sqlite3.connect(DB) as db:
         db.row_factory=sqlite3.Row
         state={r["company"]:dict(r) for r in db.execute("SELECT * FROM sync")}
@@ -129,7 +145,12 @@ def snapshot():
         schedule=plans.snapshot(db,datetime.now(timezone.utc).date().isoformat(),events)
     for e in events:
         e["kind"]=display_kind(e)
-    return dict(events=events,releases=releases.build(events),plans=schedule,broken=broken,
+    cards=releases.build(events)
+    pending=localize.apply(events,cards,ZH)
+    if translate:
+        localize.update(pending)
+        return
+    return dict(events=events,releases=cards,translationPending=len(pending),plans=schedule,broken=broken,
         calendars={name:dict(link=url,**state.get(name,{})) for name,(_,url) in plans.PAGES.items()},gemini=state.get("Gemini API",{}),busy=busy.locked(),sources={
         n:dict(label=v[0],link=v[1] if n!="Qwen" else "https://huggingface.co/Qwen",**state.get(n,{}))
         for n,v in SOURCES.items()})

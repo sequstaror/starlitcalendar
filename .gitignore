@@ -1,5 +1,7 @@
 __pycache__/
 *.sqlite*
 collector/tmp*/
+collector/.translation/
+collector/auto-zh.tmp
 site/data.json
 .env*

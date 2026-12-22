@@ -5,6 +5,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from urllib.parse import urljoin, urlsplit
 
 # 每个入口只接受列出的官方域名
@@ -88,9 +89,34 @@ def validate(name, url):
     if parts.scheme != "https" or parts.netloc not in (urlsplit(SOURCES[name][1]).netloc,*SOURCES[name][2:]):
         raise ValueError("非预期来源域名")
 
+def program_model(text):
+    return re.search(r"\bfirst model [^.]{0,100}?\bis (GPT[-‑][\w-]+(?:\.\d+)?)\b",text,re.I)
+
+def is_access_program(title,excerpt):
+    return (re.match(r"^Introducing OpenAI [\w -]+$",title)
+            and re.search(r"\bprogram\b.*\baccess to\b.*\b(?:AI capabilities|models?)\b",excerpt,re.I))
+
+def program_excerpt(link,excerpt,opener):
+    # The RSS introduction can omit the first model named in the announcement.
+    if program_model(excerpt):
+        return excerpt
+    try:
+        validate("OpenAI",link)
+        request=urllib.request.Request(link,headers={"User-Agent":"Mozilla/5.0 AI-Calendar/1.0"})
+        with opener.open(request,timeout=8) as r:
+            validate("OpenAI",r.url)
+            page=r.read(3000000).decode("utf8","ignore")
+        for paragraph in re.findall(r"<p\b[^>]*>(.*?)</p>",page,re.S):
+            line=plain(paragraph)
+            if program_model(line):
+                return excerpt+"\n"+line[:350]
+    except (OSError,ValueError,HTTPException):
+        pass
+    return excerpt
+
 def fetch(name):
     url = SOURCES[name][1]
-    req = urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 AI-Calendar/1.0"})
+    req = urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 AI-Calendar/1.0","Cache-Control":"no-cache"})
     with urllib.request.urlopen(req,timeout=16) as r:
         validate(name,r.url)
         s = r.read(6000000).decode("utf8")
@@ -133,20 +159,29 @@ def display_kind(event):
         return "开发"
     if re.search(r"停止服务|下线|弃用|deprecat|retir(?:e|ing)|discontinu|bug fix|安全修复|小版本修复",title,re.I):
         return "更新日志"
+    body=event.get("excerpt","")
     if re.search(r"\bsystem card\b|\bresearch (?:breakthroughs|findings|paper)\b|\bbenchmark results\b|研究成果|发布论文",title,re.I):
         return "研究"
+    if re.search(r"\b(?:preprints?|peer-reviewed papers?)\b",body,re.I) and not re.match(r"Introducing ",title,re.I):
+        return "研究"
+    if re.match(r"^(?:Enable|Disable) Preview Features\b",title,re.I):
+        return "产品更新"
     if re.search(r"\b(roadshow|partner network|partnership|funding round)\b|^Introducing the .* Program$",title,re.I):
         return "动态"
     if kind in ("研究","技术","预告 / 预览","模型发布"):
         return kind
     if re.search(r"\b(repository update|new updates to|what.s new in|adds? new|(?:now |generally )+available (?:in|on)|expands? to|is expanding to|feature update)\b|功能更新|新增功能|修复问题",title,re.I):
         return "产品更新"
+    if (re.match(r"^(Introducing|Announcing|Meet) (?:GPT-|Claude |Gemini |Grok |Qwen|DeepSeek-|MiniMax )",title,re.I)
+            and re.search(r"\b(?:new(?:est)?|first|latest) (?:[\w-]+ ){0,3}models?\b",body,re.I)):
+        return "模型发布"
     model=r"(?:GPT[- ]\w|Claude (?:Opus|Sonnet|Haiku|Mythos|Fable)|Gemini (?:\d|Neon|Helium|Carbon|Hydrogen)|Grok(?:[- ](?:Voice |Code Fast )?\d|$)|EmbeddingGemma|Images \d|Azure Speech LLM|DeepSeek-[VR]\d|Qwen\d)"
     if re.search(r"^(?:(?:Introducing|Open Release of|Announcing) )?"+model,title,re.I):
+        if re.search(r"\b(helps?|demonstrate|benchmark|review|vs|evaluation|report|safety|research)\b|评测|报告",title,re.I):
+            return "动态" if kind=="产品" else kind
         if re.search(r"\b(on|in|pricing|updates?)\b|更新|升级",title,re.I):
             return "更新日志" if kind=="更新日志" else "产品更新"
-        if not re.search(r"\b(helps?|demonstrate|benchmark|review|vs|evaluation|report|safety|research)\b|评测|报告",title,re.I):
-            return "模型发布"
+        return "模型发布"
     if kind in ("产品","动态") and re.match(r"Introducing |Meet ",title,re.I):
         return "发布"
     if kind=="产品":

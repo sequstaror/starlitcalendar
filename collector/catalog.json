@@ -439,6 +439,37 @@
         "面向开发工作的模型，强化编程和软件操作能力。",
         "Plus、Pro、Business、Enterprise 和 Edu 用户可在 ChatGPT Work 与 Codex 选择，首发不含普通聊天。API 每百万 token 输入 2 美元、输出 10 美元。"
       ]
+    ],
+    "https://openai.com/index/voyager": [
+      [
+        "OpenAI Voyager",
+        "开放计划",
+        "限量开放",
+        "Voyager",
+        "面向企业和研究机构的 AI 合作计划。首批合作方可使用 GPT-Ada 等前沿能力，也可以与 OpenAI 研究人员合作解决长期难题。",
+        "面向企业和研究机构的 AI 合作计划，首个模型是 GPT-Ada。",
+        "首批仅面向少数合作机构。其他机构可从公告中的 Register your interest 登记意向，公告未列出统一价格。"
+      ],
+      [
+        "GPT-Ada",
+        "语言模型",
+        "限量开放",
+        "Voyager·Codex·API",
+        "Voyager 首个向合作机构开放的 AI 模型，擅长协调多个智能体完成复杂软件项目。OpenAI 展示了它优化高性能软件、开发游戏和辅助物理研究的案例。",
+        "面向 Voyager 合作机构的 AI 模型，擅长复杂软件开发和科研任务。",
+        "公告列出的渠道包括 Codex、OpenAI API 和合作平台。仅向获准的合作方开放，公告未列出统一价格。"
+      ]
+    ],
+    "https://openai.com/index/introducing-gpt-6-2-cyber": [
+      [
+        "GPT-6.2 Cyber",
+        "语言模型",
+        "限量开放",
+        "Daybreak Red·Codex·API",
+        "专为网络安全研究设计的模型，帮助安全团队发现软件缺陷、修复问题并核查修复效果。首批面向通过审核的安全团队开放。",
+        "面向获批安全团队的网络安全模型，能协助发现并修复软件缺陷。",
+        "通过 Daybreak Red 单独审批后，可使用 Codex 或 OpenAI API。具体费用请以获批方案为准。"
+      ]
     ]
   },
   "Google": {
@@ -912,6 +943,26 @@
         "适合长文阅读和软件开发的通用模型。它加强了对长文的理解，也能连续修改代码和操作软件。",
         "通用模型，增强编程、长文理解和电脑操作能力。",
         "发布时成为 Claude 网页端和 Cowork 中 Free 与 Pro 用户的默认模型。API 每百万 token 输入 3 美元起、输出 15 美元起。"
+      ]
+    ],
+    "Introducing Claude Opus 5.6 and Claude Sonnet 5.6": [
+      [
+        "Claude Opus 5.6",
+        "多模态",
+        "已开放",
+        "Claude·Claude Platform",
+        "面向复杂编程、分析和视觉工作的多模态模型。相比 Opus 5.5，它更善于核查来源、解读密集图表和构建交互式可视化，面向订阅用户开放。",
+        "擅长复杂编程和视觉分析的多模态模型，改进了图表理解和结果核查。",
+        "Claude 各付费套餐可用。Claude Platform 标准费用为每百万输入 token 4 美元、输出 20 美元。"
+      ],
+      [
+        "Claude Sonnet 5.6",
+        "多模态",
+        "已开放",
+        "Claude·Claude Platform",
+        "面向日常工作的多模态模型，提升了报告撰写、代码审查和修复程序错误的表现。普通用户也可默认使用。",
+        "面向日常工作的多模态模型，提升了报告撰写和代码审查能力。",
+        "Claude 免费用户默认可用，付费套餐也支持。Claude Platform 标准费用为每百万输入 token 2 美元、输出 10 美元。"
       ]
     ]
   },

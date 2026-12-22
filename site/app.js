@@ -94,6 +94,7 @@ function preview(e){
   if(e.related?.length>1)return e.related.map(r=>enTitle(r.title)+' · '+releaseNote(r)).join('\n\n')
   if(e.related)return releaseNote(e.related[0])
   if(e.state)return releaseNote(e)
+  if(!english&&e.summaryZh)return releaseNote({...e,excerpt:e.summaryZh})
   if(!english&&title(e)!==e.title)return briefMode?'':e.title
   return releaseNote(e)||''
 }
@@ -158,6 +159,7 @@ function index(){
     for(const link of release.links){
       const event=byUrl.get(link.url)
       if(event)(event.related??=[]).push(release)
+      if(!english&&!release.brief&&event?.summaryZh&&release.excerpt===event.excerpt)release.excerpt=event.summaryZh
     }
   }
   // 同一篇公告中的其他型号不参与这张卡片的搜索。
@@ -350,10 +352,11 @@ function detail(e){
   panel('<div class="meta">'+logo(e.company,22)+e.company+tag(e)+'</div><h2>'+highlight(title(e))+'</h2>'+
    (!english&&(e.zh||e.auto)?'<p>'+esc(e.title)+'</p>':'')+
    '<div class="sub">'+(e.kind===L("仓库创建","Repository created")?L("仓库创建","Repository created"):L("官方记录","Official announcement"))+'　'+e.when+(e.when.length===10?L(" · 仅日期，未采用时刻"," · No publication time provided"):' · '+tr(zones[zone]))+'</div>'+
+   (!english&&e.summaryZh?'<p>'+esc(e.summaryZh)+'</p>':'')+
    (e.excerpt?'<p id="excerpt">'+esc(sourceText(e.excerpt))+'</p>':'')+
    '<div class="sub">'+esc(e.url.includes('aistudio.google.com/docs/changelog')?L("Gemini API 日志","Gemini API changelog"):new URL(e.url).hostname)+L(" · 最近核对 "," · Last checked ")+stamp(e.verified)+'</div>'+
    '<a class="external" target="_blank" rel="noopener noreferrer" href="'+esc(e.url)+'">'+L("查看官方原文 ↗","View original ↗")+'</a>')
-  if(e.excerpt)translateExcerpt(e.excerpt)
+  if(e.excerpt&&!e.summaryZh)translateExcerpt(e.excerpt)
 }
 const brandNames={
   Gemini:/双子座|双子星/g,Claude:/克劳德|克洛德/g,Grok:/格罗克/g,ChatGPT:/聊天\s*GPT/gi,
@@ -375,9 +378,10 @@ function translateExcerpt(text){
 }
 function settings(){
   if(!data)return
-  panel('<h3>'+L("来源与设置","Sources & settings")+'</h3><label>'+L("显示时区　","Time zone ")+'<select id="tz">'+Object.entries(zones).map(([k,v])=>'<option value="'+k+'">'+tr(v)+'</option>').join('')+'</select></label> <button id="translate" '+(english?'hidden':'')+'>'+(translator?'已开启本地翻译':'开启本地翻译')+'</button><p class="sub">'+L("星历为独立整理的非官方网站，信息以厂商原文为准。每 30 分钟计划采集一次，发布可能延迟。刷新只检查网站已有更新。关注、收藏和上传的壁纸仅存于当前浏览器。各来源提供的历史范围不同，失败时保留上次结果。浏览器本地翻译可能需要下载语言包。","Starlit Calendar is independent. Check official sources for details. Updates are scheduled every 30 minutes and may be delayed. Refresh checks the published data. Follows, bookmarks and custom wallpapers stay in this browser. Coverage varies by source. Previous data is kept if a sync fails.")+'</p>'+
+  panel('<h3>'+L("来源与设置","Sources & settings")+'</h3><label>'+L("显示时区　","Time zone ")+'<select id="tz">'+Object.entries(zones).map(([k,v])=>'<option value="'+k+'">'+tr(v)+'</option>').join('')+'</select></label> <button id="translate" '+(english?'hidden':'')+'>'+(translator?'已开启本地翻译':'开启本地翻译')+'</button><p class="sub">'+L("星历为独立整理的非官方网站，信息以厂商原文为准。每 15 分钟计划采集一次，发布可能延迟。刷新只检查网站已有更新。关注、收藏和上传的壁纸仅存于当前浏览器。各来源提供的历史范围不同，失败时保留上次结果。采集时自动补译，机译仅供参考。可选的浏览器补译可能需要下载语言包。","Starlit Calendar is independent. Check official sources for details. Updates are scheduled every 15 minutes and may be delayed. Refresh checks the published data. Follows, bookmarks and custom wallpapers stay in this browser. Coverage varies by source. Previous data is kept if a sync fails.")+'</p>'+
   '<label>'+L("中文摘要　","Summary ")+'<select id="summaryMode"><option value="detail">'+L("详细","Detailed")+'</option><option value="brief">'+L("简洁","Brief")+'</option></select></label>'+
   '<p class="sub">'+L("详细模式介绍用途、改进和适用人群，简洁模式只看要点。点开卡片可查看使用入口与费用。","Detailed summaries describe the release and who it is for. Brief summaries show the key point. Open a release for access and pricing.")+'</p>'+
+  (!english&&data.translationPending?'<p class="sub">还有 '+esc(data.translationPending)+' 段内容待译，暂时显示原文。下次采集会重试。</p>':'')+
   (data.gemini?.error?'<p>'+L("Gemini API 日志同步异常 · ","Gemini API sync failed · ")+esc(english?tr('本次采集失败，保留历史记录'):data.gemini.error)+'</p>':'')+
   names.map(n=>{
     const s=data.sources[n]
@@ -412,7 +416,8 @@ async function enableTranslation(manual){
     for(const r of releases){
       if(events!==batch)return
       if(!r.excerpt||/[\u4e00-\u9fa5]/.test(r.excerpt))continue
-      const translated=await translateZh(r.excerpt)
+      const translated=await translateZh(r.excerpt).catch(()=>null)
+      if(!translated)continue
       if(events!==batch)return
       r.excerpt='机译 · '+translated
       for(const b of document.querySelectorAll('.card[data-id],.release[data-id]')){
@@ -423,8 +428,9 @@ async function enableTranslation(manual){
     }
     for(const e of batch){
       if(events!==batch)break
-      if(e.related||e.zh||e.auto||['Qwen','MiniMax','DeepSeek'].includes(e.company))continue
-      e.auto=await translateZh(e.title)
+      if(e.zh||e.auto||e.kind==='仓库创建'||/[一-龥]/.test(e.title)||e.related?.some(r=>r.title===e.title)||/\([\w.-]+\)$/.test(e.title))continue
+      e.auto=await translateZh(e.title).catch(()=>null)
+      if(!e.auto)continue
       if(events!==batch||english)return
       e.raw.auto=e.auto
       for(const b of document.querySelectorAll('[data-id="'+e.id+'"]')){
@@ -589,10 +595,10 @@ function showStatus(next){
   const sources=[...Object.values(next.sources),next.gemini||{},...Object.values(next.calendars||{})]
   const errors=sources.filter(s=>s.error||!s.success).length
   const last=sources.map(s=>s.success).filter(Boolean).sort().at(-1)
-  const stale=last&&Date.now()-Date.parse(last)>60*60*1000
+  const stale=last&&Date.now()-Date.parse(last)>45*60*1000
   const status=next.busy?L('同步中…','Syncing…'):
-    errors?L(errors+' 个来源异常',quantity(errors,'source')+' offline'):
     stale?L('同步延迟 ','Sync delayed ')+stamp(last).slice(5):
+    errors?L(errors+' 个来源异常',quantity(errors,'source')+' offline'):
     L('已检查 ','Checked ')+stamp(last).slice(5)
   $('#status').innerHTML='<span class="dot '+(errors||stale?'warn':'')+'"></span>'+esc(status)
   if($('#syncHint'))$('#syncHint').textContent=status
@@ -602,7 +608,7 @@ function populateFilters(){
   showStatus(data)
   $('#vendors').innerHTML=['',...names].map(n=>'<button data-v="'+n+'">'+(n?logo(n)+n:tr('全部厂商'))+'</button>').join('')
   menu('#type','全部类型',['AI 上新','未来日程','已下线',...data.events.map(e=>e.kind)])
-  const main=data.releases.filter(r=>r.scope==='模型'||r.scope==='独立工具')
+  const main=data.releases.filter(r=>['模型','独立工具','开放计划'].includes(r.scope))
   menu('#usage','主要上新',[...main.map(e=>e.kind),'专业模型'])
   menu('#access','全部渠道',data.releases.filter(r=>r.scope!=='其他动态').flatMap(e=>e.channels))
 }
@@ -612,9 +618,12 @@ async function load(manual=false){
   $('#sync').disabled=true
   clearTimeout(timer)
   try{
-    const res=await fetch('./data.json',{cache:'no-cache',signal:AbortSignal.timeout(30000)})
+    const delayed=data&&showStatus(data)
+    const path=manual||delayed?'./data.json?check='+Math.floor(Date.now()/60000):'./data.json'
+    const res=await fetch(path,{cache:'no-cache',signal:AbortSignal.timeout(30000)})
     if(!res.ok)throw Error()
     const next=await res.json()
+    if(version&&next.generatedAt<version)throw Error('Older snapshot')
     const stale=showStatus(next)
     lastRead=Date.now()
     const v=next.generatedAt
@@ -627,8 +636,8 @@ async function load(manual=false){
       render()
       version=v
     }
-    if(!english&&'Translator'in window&&!events.some(e=>e.auto)&&!events.some(e=>e.tried)){if(events[0])events[0].tried=true;enableTranslation(false)}
-    timer=setTimeout(load,15*60*1000)
+    if(!english&&'Translator'in window&&next.translationPending&&!events.some(e=>e.tried)){if(events[0])events[0].tried=true;enableTranslation(false)}
+    timer=setTimeout(load,(stale?2:5)*60*1000)
   }catch{
     $('#status').textContent=data?L("更新失败 · 保留旧数据","Update failed · Showing previous data"):L("数据未加载","Data unavailable")
     if($('#syncHint'))$('#syncHint').textContent=$('#status').textContent

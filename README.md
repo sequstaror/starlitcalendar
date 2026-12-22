@@ -13,7 +13,7 @@
 
 **尚未覆盖** GitHub 发版、社交账号、Google DeepMind 和 Qwen 博客、DeepSeek 的 Hugging Face 仓库，以及 ChatGPT、Codex、Claude Code 和 Gemini CLI 的完整更新日志。只在这些渠道发布的动态可能不会显示。
 
-同步可能延迟，历史收录范围有限。请以原始公告中的时间和开放范围为准。部分中文内容由浏览器翻译。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
+同步可能延迟，历史收录范围有限。请以原始公告中的时间和开放范围为准。优先使用人工整理的中文，缺少译文时在采集端离线翻译，机译仅供参考。关注、收藏和自定义壁纸仅保存在当前浏览器。品牌图标说明见 [LICENSE.txt](site/icons/LICENSE.txt)。
 
 ## 界面预览
 <img width="2559" height="1406" alt="QQ_2026-12-21_13-20-53" src="https://github.com/user-attachments/assets/7ad37506-311a-427b-9975-0e5e30e68441" />
@@ -35,4 +35,13 @@ python -m http.server 8080 --bind 127.0.0.1 --directory site
 
 ## GitHub Pages
 
-公开仓库使用 main 分支，在 Settings → Pages → Source 选择 GitHub Actions。首次可在 Actions → 星历更新与发布 中手动运行。此后工作流每小时第 13、43 分钟计划运行，调度可能延迟。工作流只发布 site 目录，历史记录有变化或跨日时写回 collector/history.json。所有来源均无法访问时终止部署，保留旧站。网站的刷新按钮只读取已发布的数据。
+公开仓库使用 main 分支，在 Settings → Pages → Source 选择 GitHub Actions。首次可在 Actions → 星历更新与发布 中手动运行。此后工作流每小时第 8、23、38、53 分钟计划运行，调度可能延迟。工作流只发布 site 目录，历史记录有变化或跨日时写回 collector/history.json。所有来源均无法访问时终止部署，保留旧站。网站每 5 分钟检查公开数据，发现采集延迟后每 2 分钟重试。刷新按钮只读取已发布的数据。
+
+## 自动翻译
+
+工作流自动准备 Argos 英中模型。自行采集时可先运行以下命令，离线翻译只处理公开信息。模型加载失败时保留英文，下一轮重试。
+
+```sh
+python -m pip install --only-binary=:all: --target collector/.translation/lib -r collector/requirements.txt
+python collector/localize.py
+```

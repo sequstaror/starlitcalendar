@@ -18,7 +18,7 @@ The calendar checks 18 official sources from 12 companies. These include newsroo
 
 We don’t monitor GitHub releases, social posts, the Google DeepMind and Qwen blogs or DeepSeek’s Hugging Face repositories. Coverage of ChatGPT, Codex, Claude Code and Gemini CLI changelogs is incomplete. Updates published only through those channels may be missing.
 
-Updates may be delayed and historical coverage is limited. Check the original announcements for timing and availability. Some Chinese translations are generated in the browser. Follows, bookmarks and custom wallpapers are stored in your current browser. See the [icon credits](site/icons/LICENSE.txt).
+Updates may be delayed and historical coverage is limited. Check the original announcements for timing and availability. The collector uses offline machine translation where curated Chinese text is missing. Check the original for accuracy. Follows, bookmarks and custom wallpapers are stored in your current browser. See the [icon credits](site/icons/LICENSE.txt).
 
 ## Screenshots
 
@@ -40,6 +40,15 @@ Open [the local preview](http://127.0.0.1:8080/). The default build uses the sav
 
 ## GitHub Pages
 
-Set **Settings → Pages → Source** to **GitHub Actions**. Run **星历更新与发布** under **Actions** to trigger a manual build on `main`. Scheduled checks run at minutes 13 and 43 of each hour, subject to scheduling delays.
+Set **Settings → Pages → Source** to **GitHub Actions**. Run **星历更新与发布** under **Actions** to trigger a manual build on `main`. Scheduled checks run at minutes 8, 23, 38 and 53 of each hour, subject to scheduling delays.
 
-Only the `site` directory is published. The workflow saves `collector/history.json` when the content changes or a new UTC day begins. If all sources fail, the previous deployment stays online. The refresh button checks for published updates.
+Only the `site` directory is published. The workflow saves `collector/history.json` when the content changes or a new UTC day begins. If all sources fail, the previous deployment stays online. The site checks for published data every five minutes, or every two minutes if collection is delayed. Refresh checks the published data.
+
+## Offline translation
+
+The workflow installs the Argos English to Chinese model automatically. To enable it for local collection, run these commands first. If translation fails, the collector keeps the original and retries at the next sync.
+
+```sh
+python -m pip install --only-binary=:all: --target collector/.translation/lib -r collector/requirements.txt
+python collector/localize.py
+```

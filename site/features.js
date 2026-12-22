@@ -42,7 +42,7 @@ function highlight(value){
 function searchMatch(e){
   if(!terms.length)return true
   const dates=e.steps?e.steps.map(s=>s.date):[e.day]
-  const fields=[e.company,enTitle(e.title),tr(e.kind),tr(e.state),e.channels?.map(tr),e.title,e.zh,e.auto,e.excerpt,e.brief,e.accessNote,e.day,e.kind,e.channels,e.state,e.scope,e.name,e.api,
+  const fields=[e.company,enTitle(e.title),tr(e.kind),tr(e.state),e.channels?.map(tr),e.title,e.zh,e.auto,e.summaryZh,e.excerpt,e.brief,e.accessNote,e.day,e.kind,e.channels,e.state,e.scope,e.name,e.api,
     ...(e.steps||[]).flatMap(s=>[s.label,s.text]),...(e.related||[]).flatMap(r=>[r.title,r.brief,r.excerpt,r.accessNote,r.state,r.kind,r.channels]),
     ...(e.searchTitles||[])]
   if(e.state||e.related){

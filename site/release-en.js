@@ -1,5 +1,10 @@
 // English summaries and access notes keyed by the original release title.
 const releaseEN = {
+  "OpenAI Voyager": ["A partnership program giving a small group of companies and research institutions access to emerging AI capabilities, starting with GPT-Ada. Partners may also collaborate directly with OpenAI researchers.", "Organizations can register interest via the announcement. No standard price was listed."],
+  "GPT-Ada": ["The first AI model offered to Voyager partners. It coordinates agents on complex software projects, with examples in performance optimization, game development and physics research.", "OpenAI lists Codex, the OpenAI API and partner platforms for approved participants. No standard price was listed."],
+  "GPT-6.2 Cyber": ["A specialized cybersecurity model that helps security teams identify software defects, fix them and check their patches. Access is limited to approved teams.", "Requires separate approval under Daybreak Red. Available through Codex and the OpenAI API. Check your agreement for pricing."],
+  "Claude Opus 5.6": ["A multimodal model for complex coding, analysis and visual work. It improves source checking, chart reading and interactive visualizations over Opus 5.5.", "Available on paid Claude plans. Standard Claude Platform rates per million tokens are $4 for input and $20 for output."],
+  "Claude Sonnet 5.6": ["A multimodal model for everyday work. It improves report writing, code reviews and bug fixes.", "Included by default on the free Claude plan and available on paid plans. Standard Claude Platform rates per million tokens are $2 for input and $10 for output."],
   "Grok": ["A conversational assistant that answers questions and suggests follow-ups. The first test was limited to the US.", ""],
   "Grok-1": ["A 314-billion-parameter mixture-of-experts base model. Its weights and architecture were released.", ""],
   "Grok-1.5": ["A reasoning model with stronger math and coding skills. It supports a 128K-token context.", "Tested on X at launch."],
