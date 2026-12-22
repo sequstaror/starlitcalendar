@@ -10,7 +10,10 @@ ENGINE = ROOT / ".translation"
 CACHE = ROOT / "auto-zh.json"
 URL = "https://argos-net.com/v1/translate-en_zh-1_9.argosmodel"
 SHA = "433e7c4f034d87fbe2353161e05f18646d7999452f801a4e1f0378522b9850ab"
-BRANDS = re.compile(r"\b(?:OpenAI|ChatGPT|Codex|Gemini|Claude|Grok|Google|Microsoft|Apple|DeepSeek|Anthropic|Qwen|MiniMax|NVIDIA|Intel|GPT[-‑][\w.-]+)\b")
+BRANDS = re.compile(
+    r"\b(?:OpenAI(?: Voyager)?|ChatGPT|Codex|Gemini(?: [A-Z][\w-]*)?|Claude(?: (?:Opus|Sonnet|Haiku|Code))?"
+    r"|Daybreak(?: Red| Blue)?|Antigravity|Nano Banana|Grok|Google|Microsoft|Foundry|Apple|DeepSeek|Anthropic"
+    r"|Qwen[\w.-]*|MiniMax|NVIDIA|Intel|GPT[-‑][\w.-]+(?: (?:Astra|Sol|Cyber))?)\b")
 HAN = re.compile("[一-龥]")
 auto = json.loads(CACHE.read_text("utf8")) if CACHE.exists() else {}
 
@@ -33,6 +36,21 @@ def text_for_model(text):
     text = re.split(r"\s+The post .+? appeared first on ", text)[0].strip()
     return text.replace("‑","-").replace("’","'")
 
+def protect(text):
+    names={}
+    def mark(match):
+        key="ZXT"+str(len(names)+1)
+        names[key]=match[0]
+        return key
+    return (text,{}) if "ZXT" in text else (BRANDS.sub(mark,text),names)
+
+def restore(text,names):
+    for key,name in reversed(names.items()):
+        if key not in text:
+            return ""
+        text=text.replace(key,name)
+    return text
+
 def clean(text, translated):
     translated = re.sub(r"[.。]{3,}","…",translated.replace("▁"," ")).strip()
     if re.search(r"(.{1,24})\1{3,}|<unk>",translated):
@@ -45,7 +63,7 @@ def clean(text, translated):
         translated = translated.replace("模式","模型")
     translated = re.sub(r"(?<!\d)\.(?!\d|[a-zA-Z])", "。", translated.strip()).replace(",","，")
     translated = re.sub(r"([。，！？]) +",r"\1",translated)
-    if not HAN.search(translated) or any(b not in translated for b in BRANDS.findall(text.replace("‑","-"))):
+    if not HAN.search(translated) or any(b not in translated for b in BRANDS.findall(text_for_model(text))):
         return ""
     return translated
 
@@ -62,9 +80,11 @@ def translate(texts):
     model = ctranslate2.Translator("en-zh", files=files, device="cpu", intra_threads=3, compute_type="int8")
     for start in range(0,len(texts),16):
         chunk = texts[start:start+16]
-        inputs = [tokenizer.encode(text_for_model(t),out_type=str) for t in chunk]
-        for original, result in zip(chunk,model.translate_batch(inputs,beam_size=3)):
-            yield original, clean(original,tokenizer.decode(result.hypotheses[0]))
+        protected = [protect(text_for_model(t)) for t in chunk]
+        inputs = [tokenizer.encode(text,out_type=str) for text,_ in protected]
+        for original, (_,names), result in zip(chunk,protected,model.translate_batch(inputs,beam_size=3)):
+            text=restore(tokenizer.decode(result.hypotheses[0]),names)
+            yield original, clean(original,text)
 
 def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()

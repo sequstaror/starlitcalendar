@@ -96,6 +96,10 @@ def check():
     assert sources.display_kind(dict(cyber,title="Introducing GPT-Demo in Test",kind="动态"))=="模型发布"
     import localize
     sample=dict(study,zh="",title="Future headline",excerpt="New details")
+    original="Introducing Claude Opus 5.6 and Claude Sonnet 5.6 in Daybreak Red"
+    masked,brands=localize.protect(original)
+    assert localize.restore(masked,brands)==original and "Claude" not in masked
+    assert not localize.restore("ZXT1",brands)
     assert localize.clean("New Gemini model","双子座的新模式")=="Gemini的新模型"
     assert not localize.clean("New GPT-Demo model","新的模型")
     with patch.object(localize,"auto",{}):
