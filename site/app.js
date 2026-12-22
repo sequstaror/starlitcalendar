@@ -612,6 +612,7 @@ function populateFilters(){
   menu('#usage','主要上新',[...main.map(e=>e.kind),'专业模型'])
   menu('#access','全部渠道',data.releases.filter(r=>r.scope!=='其他动态').flatMap(e=>e.channels))
 }
+const clientVersion=new URL(document.currentScript.src).searchParams.get('v')
 async function load(manual=false){
   if(loading)return
   loading=true
@@ -627,7 +628,15 @@ async function load(manual=false){
     const stale=showStatus(next)
     lastRead=Date.now()
     const v=next.generatedAt
-    if(manual)notice(stale?L("网站采集延迟，正在显示上次数据","Sync delayed. Showing the last snapshot."):version===v?L("网站暂无更新","No new site data"):L("已载入最新数据","Latest data loaded"))
+    if(clientVersion&&next.clientVersion&&clientVersion!==next.clientVersion){
+      if(manual){
+        const url=new URL(location.href)
+        url.searchParams.set('v',next.clientVersion)
+        location.replace(url)
+        return
+      }
+      if(data?.clientVersion!==next.clientVersion)notice(L("星历界面已更新，点击右上角刷新加载新版","New interface available. Click refresh to load it."))
+    }else if(manual)notice(stale?L("网站采集延迟，正在显示上次数据","Sync delayed. Showing the last snapshot."):version===v?L("网站暂无更新","No new site data"):L("已载入最新数据","Latest data loaded"))
     if(version!==v){
       data=next;names=Object.keys(data.sources)
       populateFilters()

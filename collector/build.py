@@ -1,5 +1,6 @@
 """Build a read-only Pages site from the public history and official feeds."""
 import gc
+import hashlib
 import json
 import sqlite3
 import sys
@@ -58,7 +59,25 @@ def validate(data):
             raise ValueError('非白名单链接 ' + str(u.netloc))
 
 
-def build(update):
+def version_assets(site):
+    # Only the disposable Pages build changes index.html, never a local checkout.
+    page = site / "index.html"
+    html = page.read_text("utf8")
+    assets = ["app.js", "features.js", "i18n.js", "release-en.js", "style.css"]
+    digest = hashlib.sha256(html.encode())
+    for name in assets:
+        digest.update((site / name).read_bytes())
+    version = digest.hexdigest()[:16]
+    for name in assets:
+        ref = f'"./{name}"'
+        if html.count(ref) != 1:
+            raise ValueError("检查页面资源引用 " + name)
+        html = html.replace(ref, f'"./{name}?v={version}"')
+    page.write_text(html, "utf8")
+    return version
+
+
+def build(update, pages=False):
     previous = json.loads(HISTORY.read_text('utf8'))
     with tempfile.TemporaryDirectory(dir=app.ROOT) as folder:
         app.DB = Path(folder) / 'calendar.sqlite'
@@ -82,6 +101,8 @@ def build(update):
                 if source.get('error'):
                     source['error'] = '本次采集失败，保留历史记录'
         data['generatedAt'] = now
+        if pages:
+            data['clientVersion'] = version_assets(OUTPUT.parent)
         OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
         if update and content(previous) != content(state):
             HISTORY.write_text(json.dumps(state, ensure_ascii=False, indent=1)+'\n', encoding='utf8')
@@ -89,4 +110,4 @@ def build(update):
 
 
 if __name__ == '__main__':
-    build('--sync' in sys.argv)
+    build('--sync' in sys.argv, '--pages' in sys.argv)
