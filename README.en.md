@@ -52,3 +52,5 @@ The workflow installs the Argos English to Chinese model automatically. To enabl
 python -m pip install --only-binary=:all: --target collector/.translation/lib -r collector/requirements.txt
 python collector/localize.py
 ```
+
+Offline translation uses the [Argos Translate](https://github.com/argosopentech/argospm-index) English–Chinese package 1.9, based on OPUS-MT by Jörg Tiedemann and Santhosh Thottingal. The original model is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

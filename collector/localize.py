@@ -17,8 +17,9 @@ auto = json.loads(CACHE.read_text("utf8")) if CACHE.exists() else {}
 def setup():
     import io
     import zipfile
-    from urllib.request import urlopen
-    with urlopen(URL, timeout=90) as response:
+    from urllib.request import Request, urlopen
+    request=Request(URL,headers={"User-Agent":"StarlitCalendar/1.0 (Argos Translate; +https://github.com/sequstaror/starlitcalendar)"})
+    with urlopen(request, timeout=90) as response:
         content = response.read(80000000)
     if hashlib.sha256(content).hexdigest() != SHA:
         raise ValueError("Unexpected translation model")
@@ -75,8 +76,9 @@ def fields(event):
         text = event[field]
         if not text or HAN.search(text) or not re.search("[A-Za-z]",text):
             continue
-        if field=="title" and (event["zh"] or event["company"]=="MiniMax" or re.fullmatch(r"[\w.‑-]+",text) or
-                              re.fullmatch(r"(?:MiniMax|Grok) [\w. -]+",text) or
+        if field=="title" and (event["zh"] or re.fullmatch(r"[\w.‑-]+",text) or
+                              re.fullmatch(r"Grok (?:Voice |Code Fast )?[\d.]+(?: Fast)?",text) or
+                              (event["company"]=="MiniMax" and event["kind"]=="模型发布" and not re.search(r"\b(?:introducing|announcing|released|launches|available)\b",text,re.I)) or
                               (event["kind"]=="模型发布" and re.search(r"\([\w.-]+\)$",text))):
             continue
         yield text,key

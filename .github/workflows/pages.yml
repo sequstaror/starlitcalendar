@@ -38,7 +38,9 @@ jobs:
           python -m pip install --only-binary=:all: --target collector/.translation/lib -r collector/requirements.txt
           python collector/localize.py
           cd collector
-          python -c "import localize; assert next(localize.translate(['A new model for developers']))[1]"
+          python -c "import localize; text=next(localize.translate(['A new model for developers']))[1]; assert text; print(text)"
+      - if: steps.prepare.outcome == 'failure'
+        run: echo "::warning::离线翻译准备失败，保留已有译文并在下次采集时重试。"
       - uses: actions/cache/save@v4
         if: steps.prepare.outcome == 'success'
         continue-on-error: true
