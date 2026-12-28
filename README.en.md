@@ -12,11 +12,15 @@ This independently maintained calendar lets you browse model launches and produc
 
 ### What we track
 
-The calendar checks 18 official sources from 12 companies. These include newsrooms, blogs, selected API and model changelogs, model repository creation dates, deprecation notices and event pages. Select the avatar in the top right, then **About**, to see coverage by company.
+The calendar checks 24 official sources from 12 companies. These include newsrooms, blogs, selected API and model changelogs, model repository creation dates, deprecation notices and event pages. Select the avatar in the top right, then **About**, to see coverage by company.
+
+Each sync revisits the last seven Beijing calendar days, including today. Date-only posts keep their original dates. Additional sources include ChatGPT release notes, Anthropic Research, the Gemini blog and stable GitHub releases of Codex CLI, Claude Code and Qwen Code. Failed checks retain old data and extend the next lookback to the last successful day when available. Coverage depends on what each feed still exposes.
+
+Each run also rotates through up to 24 older posts from Google, OpenAI, Anthropic, NVIDIA and Microsoft. Explicitly dated editorial notes appear separately, grouped by article and revision day. Undated edits do not create new dates.
 
 ### What we don’t track
 
-We don’t monitor GitHub releases, social posts, the Google DeepMind and Qwen blogs or DeepSeek’s Hugging Face repositories. Coverage of ChatGPT, Codex, Claude Code and Gemini CLI changelogs is incomplete. Updates published only through those channels may be missing.
+Social posts, the standalone Google DeepMind and Qwen blogs, DeepSeek Hugging Face repositories and Gemini CLI are outside current coverage. Tool feeds exclude preview, nightly and separate SDK releases.
 
 Updates may be delayed and historical coverage is limited. Check the original announcements for timing and availability. The collector uses offline machine translation where curated Chinese text is missing. Check the original for accuracy. Follows, bookmarks and custom wallpapers are stored in your current browser. See the [icon credits](site/icons/LICENSE.txt).
 

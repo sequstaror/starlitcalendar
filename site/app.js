@@ -386,8 +386,8 @@ function settings(){
   names.map(n=>{
     const s=data.sources[n]
     return '<div class="source">'+logo(n,21)+'<div><a target="_blank" rel="noopener noreferrer" href="'+esc(s.link)+'">'+n+' ↗</a><small>'+tr(s.label)+' · '+(s.success?stamp(s.success):L("尚未同步","Not synced yet"))+'</small>'+(s.error?'<small class="error">'+esc(english?tr('本次采集失败，保留历史记录'):s.error)+'</small>':'')+'</div>'+events.filter(e=>e.company===n).length+L(' 条','')+'</div>'
-  }).join('')+'<h3>'+L("官方日程来源","Official schedules")+'</h3>'+Object.entries(data.calendars||{}).map(([n,s])=>
-    '<div class="source"><div><a href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">'+esc(tr(n))+' ↗</a><small>'+(s.success?stamp(s.success):L("尚未同步","Not synced yet"))+'</small>'+(s.error?'<small class="error">'+esc(english?tr('本次采集失败，保留历史记录'):s.error)+'</small>':'')+'</div></div>').join(''))
+  }).join('')+[[L("七天回查 · 新增来源","7-day review · Additional sources"),data.feeds],[L("官方日程来源","Official schedules"),data.calendars]].map(([heading,group])=>'<h3>'+heading+'</h3>'+Object.entries(group||{}).map(([n,s])=>
+    '<div class="source"><div><a href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">'+esc(tr(n))+' ↗</a><small>'+(s.success?stamp(s.success):L("尚未同步","Not synced yet"))+'</small>'+(s.error?'<small class="error">'+esc(english?tr('本次采集失败，保留历史记录'):s.error)+'</small>':'')+'</div></div>').join('')).join(''))
   $('#tz').value=zone
   $('#summaryMode').value=briefMode?'brief':'detail'
   $('#summaryMode').onchange=e=>{
@@ -494,25 +494,25 @@ $('#jump').onchange=()=>{
 $('#settings').onclick=$('#status').onclick=settings
 function sourceCoverage(){
   const tracked=[
-    ['OpenAI',L('官方新闻、API 弃用公告','Official news and API deprecations')],
-    ['Anthropic',L('新闻中心、Claude API 弃用公告','Newsroom and Claude API deprecations')],
+    ['OpenAI',L('官方新闻、ChatGPT 更新、Codex CLI 正式版、API 弃用公告','News, ChatGPT updates, stable Codex CLI releases and API deprecations')],
+    ['Anthropic',L('新闻中心、研究、Claude Code 正式版、Claude API 弃用公告','News, research, stable Claude Code releases and Claude API deprecations')],
     ['xAI',tr('Grok 新闻与产品动态')],
-    ['Google',L('AI 博客、Gemini API 模型发布与退役','AI blog, Gemini API model launches and retirements')],
+    ['Google',L('AI 博客、Gemini 专栏、Gemini API 模型发布与退役','AI and Gemini blogs, Gemini API launches and retirements')],
     ['Microsoft',tr('Microsoft Foundry 博客')],
     ['Apple',tr('机器学习研究')],
     ['DeepSeek',tr('API 更新日志')],
-    ['Qwen',L('Hugging Face 模型仓库创建记录','Model repository creation on Hugging Face')],
+    ['Qwen',L('Hugging Face 模型仓库创建记录、Qwen Code 正式版','Hugging Face model repositories and stable Qwen Code releases')],
     ['MiniMax',tr('模型发布日志')],
     ['NVIDIA',L('官方博客、GTC 和 CES 日程','Official blog and GTC and CES schedules')],
     ['AMD',tr('新闻稿 · AI 相关')],
     ['Intel',tr('新闻稿 · AI 相关')]
   ]
   return '<h3>'+L('目前监控','What we track')+'</h3><p>'+
-    L('星历计划每半小时检查 18 个官方来源，收录模型发布、产品更新、研究动态、部分官方活动和 API 下线公告。','We check 18 official sources on a 30-minute schedule for model releases, product updates, research, selected events and API retirements.')+
+    L('星历计划每 15 分钟检查 24 个官方来源。每次同步回查最近 7 天，并分批核对旧公告中标明日期的修订。','We schedule checks of 24 official sources every 15 minutes. Each sync revisits the last 7 days and checks older articles in batches for dated corrections.')+
     '</p><details class="coverage"><summary>'+L('查看 12 家厂商的监控范围','See coverage by company')+'</summary>'+
     tracked.map(([name,scope])=>'<div>'+logo(name,16)+'<b>'+name+'</b><span>'+esc(scope)+'</span></div>').join('')+
     '</details><h3>'+L('尚未覆盖','What we don’t track')+'</h3><p>'+
-    L('未单独监控 GitHub 发版、社交账号、Google DeepMind 和 Qwen 博客、DeepSeek 的 Hugging Face 仓库，也未完整收录 ChatGPT、Codex、Claude Code 和 Gemini CLI 的更新日志。仅在这些渠道发布的消息可能不会出现在日历里。','We don’t monitor GitHub releases, social posts, the Google DeepMind and Qwen blogs or DeepSeek’s Hugging Face repositories. Coverage of ChatGPT, Codex, Claude Code and Gemini CLI changelogs is incomplete. Updates announced only there may be missing.')+
+    L('暂未覆盖社交账号、Google DeepMind 和 Qwen 独立博客、DeepSeek 模型仓库及 Gemini CLI。工具发版只收录指定仓库的正式版。','Social posts, the standalone Google DeepMind and Qwen blogs, DeepSeek model repositories and Gemini CLI are not tracked. Only stable tool releases from selected repositories are included.')+
     '</p><p class="sub">'+L('同步可能延迟，历史收录范围有限。日期精度和开放范围以原始公告为准。','Updates can be delayed and historical coverage is limited. Check the original announcement for timing and availability.')+'</p>'
 }
 $('.authorInfo').onclick=e=>{
@@ -592,7 +592,7 @@ document.addEventListener('visibilitychange',()=>{
   if(Date.now()-lastRead>60000)load()
 })
 function showStatus(next){
-  const sources=[...Object.values(next.sources),next.gemini||{},...Object.values(next.calendars||{})]
+  const sources=[...Object.values(next.sources),next.gemini||{},...Object.values(next.calendars||{}),...Object.values(next.feeds||{})]
   const errors=sources.filter(s=>s.error||!s.success).length
   const last=sources.map(s=>s.success).filter(Boolean).sort().at(-1)
   const stale=last&&Date.now()-Date.parse(last)>45*60*1000

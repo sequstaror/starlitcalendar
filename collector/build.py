@@ -18,6 +18,7 @@ FIELDS = {
     'events': 'company,stamp,title,url,excerpt,kind,first_seen,verified',
     'plans': 'source,item,body,verified',
     'sync': 'company,attempted,success,error',
+    'reviews': 'company,stamp,title,url,attempted,success',
     'link_checks': 'url,checked,status',
 }
 
@@ -34,6 +35,7 @@ def export(db):
 
 
 def restore(db, state):
+    state.setdefault("reviews",[])
     for table, fields in FIELDS.items():
         marks = ','.join('?' for _ in fields.split(','))
         db.executemany(f'INSERT INTO {table} ({fields}) VALUES ({marks})', state[table])
@@ -41,10 +43,10 @@ def restore(db, state):
 
 
 def content(state):
-    # 核对时间会随每次采集变化，仅在内容变化或跨日时向仓库提交。
+    # 核对时间会随每次采集变化，在内容、旧文回查进度变化或跨日时提交。
     return ([row[:-1] for row in state['events']], [row[:-1] for row in state['plans']],
             [(url, status) for url, _, status in state['link_checks'] if status in (404, 410)],
-            [(row[0], row[-1]) for row in state['sync']], state.get('date'))
+            [(row[0], row[-1]) for row in state['sync']], state.get('date'), state.get('reviews'))
 
 
 def validate(data):
@@ -96,7 +98,7 @@ def build(update, pages=False):
         validate(data)
         now = datetime.now(timezone.utc).isoformat()
         state['date'] = now[:10]
-        for group in (data['sources'],data['calendars'],{'Gemini API':data['gemini']}):
+        for group in (data['sources'],data['feeds'],data['calendars'],{'Gemini API':data['gemini']}):
             for source in group.values():
                 if source.get('error'):
                     source['error'] = '本次采集失败，保留历史记录'

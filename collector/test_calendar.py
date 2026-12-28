@@ -6,7 +6,59 @@ import sources
 import releases
 import plans
 
+def check_updates():
+    from datetime import datetime
+    import updates
+    now=datetime.fromisoformat("2026-12-27T16:01:00+00:00")
+    start,end=updates.window(now)
+    assert (start,end)==("2026-12-22","2026-12-28")
+    assert updates.window(now,"2026-12-15T18:00:00Z")[0]=="2026-12-16"
+    assert updates.day("2026-12-21T16:00:00Z")==start
+    page="<h1>December 22, 2026</h1><h2>A</h2><p>First</p><h2>B</h2><p>Next</p><h1>December 21, 2026</h1><h2>C</h2>"
+    with patch.object(updates,"read",return_value=page):
+        news=updates.fetch("ChatGPT",start,end,None)
+        assert len(news)==2 and news[0][3]!=news[1][3]
+    article='<article data-listing-row="abc"><time>Dec 23, 2026</time><h3><a href="/research/demo">Demo</a></h3><p>Research</p></article>'
+    assert next(updates.research(article))[2:5]==("Demo","https://www.anthropic.com/research/demo","Research")
+    def release(version):
+        return (f'<section id="release-v{version}"><a href="/QwenLM/qwen-code/releases/tag/v{version}">X</a>'
+                '<relative-time datetime="2026-12-22T16:00:00Z"></relative-time></section>')
+    with patch.object(updates,"read",side_effect=[release("1.1.0-beta")*10+'<a href="/QwenLM/qwen-code/releases?page=2">Next</a>',release("1.0.0")]):
+        rows=updates.fetch("Qwen Code",start,end,None)
+        assert len(rows)==1 and rows[0][2]=="Qwen Code 1.0.0"
+    old=("Google","2026-12-01","Demo","https://blog.google/demo/","original","动态")
+    note="<p>Editor’s note: On December 23, 2026, we updated this post.</p>"
+    assert not list(updates.revisions(*old[:4],"<p>December 23, 2026</p>",start,end))
+    assert not list(updates.revisions(*old[:4],note,"2026-12-24",end))
+    db=sqlite3.connect(":memory:")
+    with patch.object(sqlite3,"connect",return_value=db):
+        app.init()
+        with patch.object(app,"collect",return_value=[old]):
+            app.refresh("Google")
+        updates.watch(db,[old])
+        for _ in range(2):
+            db.execute("UPDATE reviews SET attempted=''")
+            with patch.object(updates,"read",return_value=note):
+                updates.review(app.DB,None,now)
+        assert list(db.execute("SELECT stamp FROM events ORDER BY stamp"))==[("2026-12-01",),("2026-12-23",)]
+        assert db.execute("SELECT excerpt FROM events WHERE url=?",(old[3],)).fetchone()[0]=="original"
+        with patch.object(updates,"window",return_value=(start,end)), patch.object(updates,"read",return_value=page):
+            app.refresh("ChatGPT")
+            app.refresh("ChatGPT")
+        assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0]==4
+        with patch.object(updates,"read",return_value="<html>error</html>"):
+            app.refresh("ChatGPT")
+        assert app.snapshot()["feeds"]["ChatGPT"]["error"]
+        assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0]==4
+    db.close()
+    data=[("2026-10-01","older",f"/{i}","","动态") for i in range(201)]
+    data.append(("2026-12-23","late","/late","","动态"))
+    with patch.object(sources,"feed_items",return_value=data):
+        assert sources.fetch("OpenAI",start)[-1][2]=="late"
+
+
 def check():
+    check_updates()
     with patch.object(sqlite3,"connect",return_value=sqlite3.connect(":memory:")):
         app.init()
         rows=[("Apple","2025-01-01","test","https://machinelearning.apple.com/test","","研究")]

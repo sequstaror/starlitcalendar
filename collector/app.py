@@ -1,5 +1,6 @@
 import json
 import releases
+import updates
 import localize
 import plans
 import sqlite3
@@ -30,6 +31,8 @@ def init():
           url TEXT PRIMARY KEY, checked TEXT, status INTEGER);
         CREATE TABLE IF NOT EXISTS plans (
           source TEXT, item TEXT, body TEXT, verified TEXT, PRIMARY KEY(source,item));
+        CREATE TABLE IF NOT EXISTS reviews (
+          company TEXT, stamp TEXT, title TEXT, url TEXT PRIMARY KEY, attempted TEXT, success TEXT);
         CREATE TABLE IF NOT EXISTS sync (
           company TEXT PRIMARY KEY, attempted TEXT, success TEXT, error TEXT);
         """)
@@ -39,7 +42,14 @@ def collect(name):
         return plans.fetch(name)
     if name=="Gemini API":
         return releases.fetch_gemini()
-    rows=fetch(name)
+    with sqlite3.connect(DB,timeout=20) as db:
+        previous=db.execute("SELECT success FROM sync WHERE company=?",(name,)).fetchone()
+        start,end=updates.window(datetime.now(timezone.utc),previous and previous[0])
+        if name in updates.FEEDS:
+            return updates.fetch(name,start,end,build_opener(OfficialRedirect),lambda rows: updates.watch(db,rows))
+    # UTC timestamps late on the preceding day already fall in the Beijing window.
+    floor=(datetime.fromisoformat(start)-timedelta(days=1)).date().isoformat()
+    rows=fetch(name,floor)
     if name=="OpenAI":
         for i,(company,stamp,title,url,excerpt,kind) in enumerate(rows):
             if not is_access_program(title,excerpt) or url.rstrip("/") in releases.CATALOG.get(name,{}):
@@ -94,13 +104,16 @@ def sync():
     if busy.acquire(False):
         try:
             with ThreadPoolExecutor(6) as pool:
-                list(pool.map(refresh,[*SOURCES,"Gemini API",*plans.PAGES]))
+                list(pool.map(refresh,[*SOURCES,"Gemini API",*plans.PAGES,*updates.FEEDS]))
+            with sqlite3.connect(DB,timeout=20) as db:
+                updates.watch(db,db.execute("SELECT company,stamp,title,url FROM events").fetchall())
+            updates.review(DB,build_opener(OfficialRedirect),datetime.now(timezone.utc))
             snapshot(translate=True)
         finally:
             busy.release()
 
 HOSTS={urlsplit(s[1]).netloc for s in [*SOURCES.values(),*plans.PAGES.values()]} | {
-    "developers.googleblog.com","aistudio.google.com","www.minimax.cn","github.com",
+    "help.openai.com","developers.googleblog.com","aistudio.google.com","www.minimax.cn","github.com",
     "qwenlm.github.io","platform.minimaxi.com","spacexsi.com"}
 
 class OfficialRedirect(HTTPRedirectHandler):
@@ -151,6 +164,7 @@ def snapshot(translate=False):
         localize.update(pending)
         return
     return dict(events=events,releases=cards,translationPending=len(pending),plans=schedule,broken=broken,
+        feeds={name:dict(link=url,**state.get(name,{})) for name,url in updates.FEEDS.items()},
         calendars={name:dict(link=url,**state.get(name,{})) for name,(_,url) in plans.PAGES.items()},gemini=state.get("Gemini API",{}),busy=busy.locked(),sources={
         n:dict(label=v[0],link=v[1] if n!="Qwen" else "https://huggingface.co/Qwen",**state.get(n,{}))
         for n,v in SOURCES.items()})

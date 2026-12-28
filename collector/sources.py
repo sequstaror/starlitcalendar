@@ -114,14 +114,31 @@ def program_excerpt(link,excerpt,opener):
         pass
     return excerpt
 
-def fetch(name):
+def feed_items(name, start):
     url = SOURCES[name][1]
-    req = urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 AI-Calendar/1.0","Cache-Control":"no-cache"})
-    with urllib.request.urlopen(req,timeout=16) as r:
-        validate(name,r.url)
-        s = r.read(6000000).decode("utf8")
+    for _ in range(20):
+        validate(name,url)
+        req = urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 AI-Calendar/1.0","Cache-Control":"no-cache"})
+        with urllib.request.urlopen(req,timeout=16) as r:
+            validate(name,r.url)
+            page = r.read(6000000).decode("utf8")
+            more = re.search(r'<([^>]+)>;\s*rel="next"',r.headers.get("Link",""))
+        last = None
+        for item in parse(name,page):
+            yield item
+            last = item[0]
+        if name!="Qwen" or not start or not more or not last or last[:10]<start:
+            return
+        url=more[1]
+        validate(name,url)
+        if urlsplit(url).path!="/api/models":
+            raise ValueError("Unexpected model list URL")
+    raise ValueError("Model history incomplete")
+
+def fetch(name, start=""):
+    url = SOURCES[name][1]
     rows = {}
-    for stamp,title,link,excerpt,kind in parse(name,s):
+    for stamp,title,link,excerpt,kind in feed_items(name,start):
         if not (link and stamp and title):
             continue
         link = urljoin(url,link)
@@ -130,6 +147,8 @@ def fetch(name):
         if dt.tzinfo:
             stamp = dt.astimezone(timezone.utc).isoformat()
         elif len(stamp)!=10:
+            continue
+        if len(rows)>=200 and (not start or stamp[:10]<start):
             continue
         if not kind:
             if re.search(r"\b(preview|upcoming|coming soon|save the date)\b", title,re.I):
@@ -143,8 +162,7 @@ def fetch(name):
             else:
                 kind = "动态"
         rows[link]=(name,stamp,title,link,excerpt[:650],kind)
-        if len(rows)>=200:
-            break
+
     if not rows and name not in ("AMD","Intel"):
         raise ValueError("没有识别出有效记录，请检查官方页面结构")
     return list(rows.values())
